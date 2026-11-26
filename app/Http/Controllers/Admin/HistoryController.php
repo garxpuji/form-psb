@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PsbOrder;
 use App\Models\Sale;
+use App\Support\SqlLikeHelper;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -34,14 +35,26 @@ class HistoryController extends Controller
         $filteredSummaryQuery = clone $periodBaseQuery;
         $this->applySalesFilter($filteredSummaryQuery, $filters['filter_sales']);
 
+        $aggregates = (clone $filteredSummaryQuery)
+            ->selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN sales_id IS NOT NULL THEN 1 ELSE 0 END) as dengan_sales,
+                SUM(CASE WHEN sales_id IS NULL THEN 1 ELSE 0 END) as tanpa_sales,
+                SUM(CASE WHEN tipe_koneksi = 'pppoe' THEN 1 ELSE 0 END) as pppoe,
+                SUM(CASE WHEN tipe_koneksi = 'static_ip' THEN 1 ELSE 0 END) as static_ip,
+                SUM(CASE WHEN status_sync = 'success' THEN 1 ELSE 0 END) as success,
+                SUM(CASE WHEN status_sync = 'failed' THEN 1 ELSE 0 END) as failed
+            ")
+            ->first();
+
         $summary = [
-            'total' => (clone $filteredSummaryQuery)->count(),
-            'dengan_sales' => (clone $filteredSummaryQuery)->whereNotNull('sales_id')->count(),
-            'tanpa_sales' => (clone $filteredSummaryQuery)->whereNull('sales_id')->count(),
-            'pppoe' => (clone $filteredSummaryQuery)->where('tipe_koneksi', 'pppoe')->count(),
-            'static_ip' => (clone $filteredSummaryQuery)->where('tipe_koneksi', 'static_ip')->count(),
-            'success' => (clone $filteredSummaryQuery)->where('status_sync', 'success')->count(),
-            'failed' => (clone $filteredSummaryQuery)->where('status_sync', 'failed')->count(),
+            'total' => (int) ($aggregates->total ?? 0),
+            'dengan_sales' => (int) ($aggregates->dengan_sales ?? 0),
+            'tanpa_sales' => (int) ($aggregates->tanpa_sales ?? 0),
+            'pppoe' => (int) ($aggregates->pppoe ?? 0),
+            'static_ip' => (int) ($aggregates->static_ip ?? 0),
+            'success' => (int) ($aggregates->success ?? 0),
+            'failed' => (int) ($aggregates->failed ?? 0),
         ];
 
         $salesList = Sale::query()->orderBy('kode_sales_ip')->get();
@@ -356,17 +369,11 @@ class HistoryController extends Controller
             $query->where('tipe_koneksi', $filters['tipe_koneksi']);
         }
 
-        $search = $filters['q'];
-        if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('nama_pelanggan', 'like', "%{$search}%")
-                    ->orWhere('alamat', 'like', "%{$search}%")
-                    ->orWhere('no_tlp', 'like', "%{$search}%")
-                    ->orWhere('hasil_poe_ip', 'like', "%{$search}%")
-                    ->orWhere('mac_address', 'like', "%{$search}%")
-                    ->orWhere('nama_teknisi', 'like', "%{$search}%");
-            });
-        }
+        SqlLikeHelper::whereAnyLike(
+            $query,
+            ['nama_pelanggan', 'alamat', 'no_tlp', 'hasil_poe_ip', 'mac_address', 'nama_teknisi'],
+            $filters['q']
+        );
     }
 
     /**

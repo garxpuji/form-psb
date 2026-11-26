@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaleRequest;
 use App\Models\Router;
 use App\Models\Sale;
+use App\Services\PsbRoutingResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -16,7 +17,7 @@ class SaleController extends Controller
     /**
      * Display the list of Sales codes and their mapped distribution routers.
      */
-    public function index(): View
+    public function index(PsbRoutingResolver $routingResolver): View
     {
         $salesList = Sale::query()
             ->with('ipRouter')
@@ -29,9 +30,14 @@ class SaleController extends Controller
             ->orderBy('nama_router')
             ->get();
 
+        $saleRoutingDescriptions = $salesList->mapWithKeys(fn (Sale $sale): array => [
+            $sale->id => $routingResolver->describeSaleRouting($sale),
+        ]);
+
         return view('admin.sales.index', [
             'salesList' => $salesList,
             'distributionRouters' => $distributionRouters,
+            'saleRoutingDescriptions' => $saleRoutingDescriptions,
         ]);
     }
 

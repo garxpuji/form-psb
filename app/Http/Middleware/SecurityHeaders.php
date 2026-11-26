@@ -27,9 +27,10 @@ class SecurityHeaders
         if (! $response->headers->has('Content-Security-Policy')) {
             $isViteHotDev = app()->isLocal() && is_file(public_path('hot'));
 
+            // Inline scripts and event handlers have been extracted into Vite bundles; 'unsafe-eval' remains solely for Alpine.js expressions.
             $scriptSrc = $isViteHotDev
                 ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' http: https:"
-                : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+                : "script-src 'self' 'unsafe-eval'";
 
             $styleSrc = $isViteHotDev
                 ? "style-src 'self' 'unsafe-inline' http: https:"

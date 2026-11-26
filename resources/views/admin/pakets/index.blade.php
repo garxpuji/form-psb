@@ -94,7 +94,7 @@
                                         method="POST"
                                         action="{{ route('admin.pakets.destroy', $paket) }}"
                                         class="inline-block"
-                                        onsubmit="return confirm('Hapus paket {{ $paket->nama_paket }}?');">
+                                        data-confirm="Hapus paket {{ $paket->nama_paket }}?">
                                         @csrf
                                         @method('DELETE')
                                         <button

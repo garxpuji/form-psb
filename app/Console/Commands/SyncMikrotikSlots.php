@@ -8,6 +8,7 @@ use App\Models\Router;
 use App\Models\RouterIpSlot;
 use App\Services\MikrotikProvisionerService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RouterOS\Query;
 
@@ -118,13 +119,40 @@ class SyncMikrotikSlots extends Command
                     ];
                 }
 
-                foreach (array_chunk($upsertRows, 500) as $chunk) {
-                    RouterIpSlot::upsert(
-                        $chunk,
-                        ['router_id', 'ip_address'],
-                        ['queue_mk_id', 'queue_name', 'status', 'updated_at']
-                    );
+                $seenIps = [];
+                foreach ($upsertRows as $row) {
+                    $seenIps[$row['ip_address']] = true;
                 }
+
+                DB::transaction(function () use ($router, $upsertRows, $seenIps): void {
+                    foreach (array_chunk($upsertRows, 500) as $chunk) {
+                        RouterIpSlot::upsert(
+                            $chunk,
+                            ['router_id', 'ip_address'],
+                            ['queue_mk_id', 'queue_name', 'status', 'updated_at']
+                        );
+                    }
+
+                    // Clear stale order links on slots recycled back to available status in MikroTik.
+                    RouterIpSlot::where('router_id', $router->id)
+                        ->where('status', 'available')
+                        ->whereNotNull('psb_order_id')
+                        ->update(['psb_order_id' => null]);
+
+                    // Prune slots deleted from MikroTik Simple Queues using chunked IDs.
+                    $orphanedIds = [];
+                    RouterIpSlot::where('router_id', $router->id)
+                        ->pluck('ip_address', 'id')
+                        ->each(function (string $ipAddress, int $slotId) use ($seenIps, &$orphanedIds): void {
+                            if (! isset($seenIps[$ipAddress])) {
+                                $orphanedIds[] = $slotId;
+                            }
+                        });
+
+                    foreach (array_chunk($orphanedIds, 500) as $idChunk) {
+                        RouterIpSlot::whereIn('id', $idChunk)->delete();
+                    }
+                });
 
                 $this->info(
                     "Selesai {$router->nama_router}: {$availableCount} slot available, {$usedCount} slot used."

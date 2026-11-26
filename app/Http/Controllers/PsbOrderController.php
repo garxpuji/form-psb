@@ -11,19 +11,24 @@ use App\Models\PsbOrder;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\MikrotikProvisionerService;
+use App\Services\PsbRoutingResolver;
 use App\Services\TelegramService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PsbOrderController extends Controller
 {
-    public function create(Request $request, TelegramService $telegramService): View
-    {
+    public function create(
+        Request $request,
+        TelegramService $telegramService,
+        PsbRoutingResolver $routingResolver
+    ): View {
         /** @var User $user */
         $user = $request->user();
         $user->loadMissing('telegramGroup');
@@ -55,6 +60,7 @@ class PsbOrderController extends Controller
             'odps' => $odps,
             'pakets' => $pakets,
             'salesList' => $salesList,
+            'clientRoutingConfig' => $routingResolver->clientRoutingConfig(),
         ]);
     }
 
@@ -79,40 +85,47 @@ class PsbOrderController extends Controller
         $tipeKoneksi = $odp->status_upgrade === 'upgrade' ? 'pppoe' : 'static_ip';
 
         $storageDir = 'psb-photos/'.now()->format('Y-m');
+        $storedPaths = [];
 
         // Store customer documents & KTP strictly on the private local disk with EXIF stripped.
-        $fotoMacOntPath = $this->storePrivateSanitizedPhoto($request->file('foto_mac_ont'), $storageDir);
-        $fotoOdpPath = $this->storePrivateSanitizedPhoto($request->file('foto_odp'), $storageDir);
-        $fotoKertasPath = $this->storePrivateSanitizedPhoto($request->file('foto_kertas_registrasi'), $storageDir);
-        $fotoKtpPath = $this->storePrivateSanitizedPhoto($request->file('foto_ktp_pelanggan'), $storageDir);
-        $fotoRumahPath = $this->storePrivateSanitizedPhoto($request->file('foto_rumah_pelanggan'), $storageDir);
+        try {
+            foreach (array_keys(PsbOrder::PHOTO_FIELDS) as $photoField) {
+                $storedPaths[$photoField] = $this->storePrivateSanitizedPhoto($request->file($photoField), $storageDir);
+            }
 
-        $order = PsbOrder::create([
-            'user_id' => $user->id,
-            'nama_pelanggan' => trim((string) $validated['nama_pelanggan']),
-            'alamat' => trim((string) $validated['alamat']),
-            'shareloc' => trim((string) $validated['shareloc']),
-            'no_tlp' => trim((string) $validated['no_tlp']),
-            'odp_id' => $odp->id,
-            'port' => (int) $validated['port'],
-            'paket_id' => (int) $validated['paket_id'],
-            'mac_address' => $normalizedMac,
-            'brand_router' => trim((string) $validated['brand_router']),
-            'jarak_kabel' => trim((string) $validated['jarak_kabel']),
-            'signal_odp' => trim((string) $validated['signal_odp']),
-            'signal_ont' => trim((string) $validated['signal_ont']),
-            'sales_id' => ! empty($validated['sales_id']) ? (int) $validated['sales_id'] : null,
-            'nama_teknisi' => $namaTeknisi,
-            'foto_mac_ont' => $fotoMacOntPath,
-            'foto_odp' => $fotoOdpPath,
-            'foto_kertas_registrasi' => $fotoKertasPath,
-            'foto_ktp_pelanggan' => $fotoKtpPath,
-            'foto_rumah_pelanggan' => $fotoRumahPath,
-            'tipe_koneksi' => $tipeKoneksi,
-            'hasil_poe_ip' => null,
-            'status_sync' => 'pending',
-            'error_log' => null,
-        ]);
+            $order = PsbOrder::create([
+                'user_id' => $user->id,
+                'nama_pelanggan' => trim((string) $validated['nama_pelanggan']),
+                'alamat' => trim((string) $validated['alamat']),
+                'shareloc' => trim((string) $validated['shareloc']),
+                'no_tlp' => trim((string) $validated['no_tlp']),
+                'odp_id' => $odp->id,
+                'port' => (int) $validated['port'],
+                'paket_id' => (int) $validated['paket_id'],
+                'mac_address' => $normalizedMac,
+                'brand_router' => trim((string) $validated['brand_router']),
+                'jarak_kabel' => trim((string) $validated['jarak_kabel']),
+                'signal_odp' => trim((string) $validated['signal_odp']),
+                'signal_ont' => trim((string) $validated['signal_ont']),
+                'sales_id' => ! empty($validated['sales_id']) ? (int) $validated['sales_id'] : null,
+                'nama_teknisi' => $namaTeknisi,
+                'foto_mac_ont' => $storedPaths['foto_mac_ont'],
+                'foto_odp' => $storedPaths['foto_odp'],
+                'foto_kertas_registrasi' => $storedPaths['foto_kertas_registrasi'],
+                'foto_ktp_pelanggan' => $storedPaths['foto_ktp_pelanggan'],
+                'foto_rumah_pelanggan' => $storedPaths['foto_rumah_pelanggan'],
+                'tipe_koneksi' => $tipeKoneksi,
+                'hasil_poe_ip' => null,
+                'status_sync' => 'pending',
+                'error_log' => null,
+            ]);
+        } catch (\Throwable $e) {
+            foreach ($storedPaths as $orphanPath) {
+                Storage::disk('local')->delete($orphanPath);
+            }
+
+            throw $e;
+        }
 
         // Save order as failed if RouterOS is unreachable so NOC still receives the Telegram alert.
         try {
@@ -124,10 +137,15 @@ class PsbOrderController extends Controller
                 'error_log' => null,
             ]);
         } catch (\Throwable $e) {
+            Log::warning('MikroTik auto-provisioning gagal saat submit PSB.', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
+
             $order->update([
                 'hasil_poe_ip' => null,
                 'status_sync' => 'failed',
-                'error_log' => $e->getMessage(),
+                'error_log' => Str::limit($e->getMessage(), 1000),
             ]);
         }
 
@@ -151,7 +169,8 @@ class PsbOrderController extends Controller
             'mac_address' => $order->mac_address,
             'sales_kode' => $order->sales?->kode_sales_ip ?? 'TANPA SALES',
             'nama_teknisi' => $order->nama_teknisi,
-            'error_log' => $order->error_log,
+            // Hide raw internal infrastructure errors from non-admin technicians.
+            'error_log' => $user->isAdmin() ? $order->error_log : null,
             'telegram_sent' => $telegramSent,
         ];
 
@@ -178,20 +197,26 @@ class PsbOrderController extends Controller
         $realPath = $file->getRealPath();
 
         if ($realPath !== false && function_exists('imagecreatefromstring')) {
-            $rawBytes = @file_get_contents($realPath);
-            $image = $rawBytes !== false ? @imagecreatefromstring($rawBytes) : false;
+            $imageInfo = @getimagesize($realPath);
+            $width = is_array($imageInfo) ? (int) ($imageInfo[0] ?? 0) : 0;
+            $height = is_array($imageInfo) ? (int) ($imageInfo[1] ?? 0) : 0;
 
-            if ($image !== false) {
-                ob_start();
-                $encoded = @imagejpeg($image, null, 85);
-                $cleanBytes = ob_get_clean();
-                imagedestroy($image);
+            if ($width > 0 && $height > 0 && $width <= 8000 && $height <= 8000) {
+                $rawBytes = @file_get_contents($realPath);
+                $image = $rawBytes !== false ? @imagecreatefromstring($rawBytes) : false;
 
-                if ($encoded && is_string($cleanBytes) && $cleanBytes !== '') {
-                    $filename = $storageDir.'/'.Str::ulid()->toBase32().'.jpg';
-                    Storage::disk('local')->put($filename, $cleanBytes);
+                if ($image !== false) {
+                    ob_start();
+                    $encoded = @imagejpeg($image, null, 85);
+                    $cleanBytes = ob_get_clean();
+                    imagedestroy($image);
 
-                    return $filename;
+                    if ($encoded && is_string($cleanBytes) && $cleanBytes !== '') {
+                        $filename = $storageDir.'/'.Str::ulid()->toBase32().'.jpg';
+                        Storage::disk('local')->put($filename, $cleanBytes);
+
+                        return $filename;
+                    }
                 }
             }
         }

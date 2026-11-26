@@ -167,7 +167,7 @@
                                         method="POST"
                                         action="{{ route('admin.users.destroy', $u) }}"
                                         class="inline-block"
-                                        onsubmit="return confirm('Hapus user {{ $u->name }}?');">
+                                        data-confirm="Hapus user {{ $u->name }}?">
                                         @csrf
                                         @method('DELETE')
                                         <button

@@ -35,6 +35,14 @@ class StorePsbOrderRequest extends FormRequest
      */
     public function rules(): array
     {
+        $photoRules = [
+            'required',
+            'image',
+            'mimes:jpg,jpeg,png,webp',
+            'max:10240',
+            'dimensions:max_width=8000,max_height=8000',
+        ];
+
         return [
             'nama_pelanggan' => ['required', 'string', 'max:150'],
             'alamat' => ['required', 'string', 'max:1000'],
@@ -59,11 +67,11 @@ class StorePsbOrderRequest extends FormRequest
             'signal_ont' => ['required', 'string', 'max:50'],
             'sales_id' => ['nullable', 'integer', 'exists:sales,id'],
             'rekan_teknisi' => ['nullable', 'string', 'max:100'],
-            'foto_mac_ont' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'foto_odp' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'foto_kertas_registrasi' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'foto_ktp_pelanggan' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'foto_rumah_pelanggan' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'foto_mac_ont' => $photoRules,
+            'foto_odp' => $photoRules,
+            'foto_kertas_registrasi' => $photoRules,
+            'foto_ktp_pelanggan' => $photoRules,
+            'foto_rumah_pelanggan' => $photoRules,
         ];
     }
 

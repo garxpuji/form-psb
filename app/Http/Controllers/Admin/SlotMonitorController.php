@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Router;
 use App\Models\RouterIpSlot;
+use App\Support\SqlLikeHelper;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -44,13 +45,11 @@ class SlotMonitorController extends Controller
             $slotsQuery->where('status', $statusFilter);
         }
 
-        if ($search !== '') {
-            $slotsQuery->where(function ($q) use ($search): void {
-                $q->where('ip_address', 'like', "%{$search}%")
-                    ->orWhere('queue_name', 'like', "%{$search}%")
-                    ->orWhere('queue_mk_id', 'like', "%{$search}%");
-            });
-        }
+        SqlLikeHelper::whereAnyLike(
+            $slotsQuery,
+            ['ip_address', 'queue_name', 'queue_mk_id'],
+            $search
+        );
 
         $slots = $slotsQuery->paginate(25)->withQueryString();
 

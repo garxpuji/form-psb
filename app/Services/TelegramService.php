@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Jobs\SendTelegramOrderPhotosJob;
 use App\Models\PsbOrder;
 use App\Models\TelegramGroup;
 use App\Models\User;
@@ -138,9 +139,9 @@ class TelegramService
                 threadId: $group->thread_id,
             );
 
-            $this->sendOrderPhotosAlbum(
-                order: $order,
-                chatId: $group->chat_id,
+            SendTelegramOrderPhotosJob::dispatch(
+                orderId: $order->id,
+                chatId: (string) $group->chat_id,
                 threadId: $group->thread_id,
             );
 

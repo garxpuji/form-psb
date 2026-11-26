@@ -120,7 +120,7 @@
                                         method="POST"
                                         action="{{ route('admin.odps.destroy', $odp) }}"
                                         class="inline-block"
-                                        onsubmit="return confirm('Hapus ODP {{ $odp->nama_odp }}?');">
+                                        data-confirm="Hapus ODP {{ $odp->nama_odp }}?">
                                         @csrf
                                         @method('DELETE')
                                         <button

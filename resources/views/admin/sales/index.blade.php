@@ -87,27 +87,20 @@
                         @forelse ($salesList as $sale)
                         <tr class="hover:bg-[#EDF5FC]/70">
                             <td class="px-4 py-3 font-mono font-extrabold text-[#005F99]">{{ $sale->kode_sales_pppoe }}</td>
+                            @php
+                                $routingDesc = $saleRoutingDescriptions[$sale->id] ?? ['badges' => [], 'router_hint' => null, 'router_hint_class' => 'text-[#06233B]'];
+                            @endphp
                             <td class="px-4 py-3 font-mono text-xs font-bold">
-                                @if ($sale->kode_sales_pppoe === '01')
-                                    <div class="flex flex-wrap gap-1">
-                                        <span class="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">LITE (≤20M)</span>
-                                        <span class="rounded bg-[#FEE2E2] px-1.5 py-0.5 text-[11px] font-extrabold text-[#991B1B]">GAMER (&gt;20M)</span>
-                                    </div>
-                                @elseif ($sale->kode_sales_pppoe === '09')
-                                    <div class="flex flex-wrap gap-1">
-                                        <span class="rounded bg-[#D1FAE5] px-1.5 py-0.5 text-[11px] font-extrabold text-[#065F46]">SEWAN (GSA/B)</span>
-                                        <span class="rounded bg-[#D1FAE5] px-1.5 py-0.5 text-[11px] font-extrabold text-[#065F46]">SKM (GSMA)</span>
-                                    </div>
-                                @else
-                                    <span class="rounded bg-[#E0F2FE] px-2 py-0.5 font-mono text-xs font-extrabold text-[#005F99]">{{ $sale->kode_sales_ip }}</span>
-                                @endif
+                                <div class="flex flex-wrap gap-1">
+                                    @foreach ($routingDesc['badges'] as $badge)
+                                        <span class="rounded px-1.5 py-0.5 font-mono text-[11px] font-extrabold {{ $badge['classes'] }}">{{ $badge['label'] }}</span>
+                                    @endforeach
+                                </div>
                             </td>
                             <td class="px-4 py-3 font-bold text-[#06233B]">{{ $sale->nama_sales }}</td>
                             <td class="px-4 py-3 text-xs font-semibold text-[#06233B]">
-                                @if ($sale->kode_sales_pppoe === '01')
-                                    <span class="font-bold text-[#075985]">RO_POS1 (≤20M) / RO_GAYUH (&gt;20M)</span>
-                                @elseif ($sale->kode_sales_pppoe === '09')
-                                    <span class="font-bold text-[#065F46]">RO_POS1</span>
+                                @if (! empty($routingDesc['router_hint']))
+                                    <span class="font-bold {{ $routingDesc['router_hint_class'] }}">{{ $routingDesc['router_hint'] }}</span>
                                 @else
                                     <span class="font-bold">{{ $sale->ipRouter?->nama_router ?? '-' }}</span>
                                     <span class="font-mono text-[#2C5270]">({{ $sale->ipRouter?->ip_host }})</span>
@@ -126,7 +119,7 @@
                                         method="POST"
                                         action="{{ route('admin.sales.destroy', $sale) }}"
                                         class="inline-block"
-                                        onsubmit="return confirm('Hapus sales {{ $sale->kode_sales_ip }}?');">
+                                        data-confirm="Hapus sales {{ $sale->kode_sales_ip }}?">
                                         @csrf
                                         @method('DELETE')
                                         <button

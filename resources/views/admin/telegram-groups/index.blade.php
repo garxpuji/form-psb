@@ -113,7 +113,7 @@
                                         method="POST"
                                         action="{{ route('admin.telegram-groups.destroy', $group) }}"
                                         class="inline-block"
-                                        onsubmit="return confirm('Hapus grup {{ $group->nama_grup }}?');">
+                                        data-confirm="Hapus grup {{ $group->nama_grup }}?">
                                         @csrf
                                         @method('DELETE')
                                         <button

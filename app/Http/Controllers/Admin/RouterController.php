@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RouterRequest;
 use App\Models\Router;
 use App\Services\MikrotikProvisionerService;
+use App\Services\PsbRoutingResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -19,7 +20,7 @@ class RouterController extends Controller
     /**
      * Display the list of MikroTik routers.
      */
-    public function index(): View
+    public function index(PsbRoutingResolver $routingResolver): View
     {
         $routers = Router::query()
             ->with('sales')
@@ -31,8 +32,13 @@ class RouterController extends Controller
             ->orderBy('nama_router')
             ->get();
 
+        $routerSlotDescriptions = $routers->mapWithKeys(fn (Router $router): array => [
+            $router->id => $routingResolver->describeRouterSlots($router),
+        ]);
+
         return view('admin.routers.index', [
             'routers' => $routers,
+            'routerSlotDescriptions' => $routerSlotDescriptions,
         ]);
     }
 

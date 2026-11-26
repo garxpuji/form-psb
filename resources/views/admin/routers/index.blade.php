@@ -144,41 +144,17 @@
                                     </div>
                                 </td>
                                 <td class="px-4 py-3 text-xs">
-                                    @if ($router->is_pppoe_server)
+                                    @php
+                                        $slotMeta = $routerSlotDescriptions[$router->id] ?? ['pppoe_summary' => null, 'badges' => []];
+                                    @endphp
+                                    @if ($slotMeta['pppoe_summary'])
                                         <span class="inline-flex items-center rounded border border-[#0284C7] bg-[#E0F2FE] px-2.5 py-1 font-mono text-xs font-bold text-[#075985]">
-                                            Semua Sales (PPPoE 01–17)
+                                            {{ $slotMeta['pppoe_summary'] }}
                                         </span>
-                                    @elseif (str_contains(strtoupper($router->nama_router), 'POS1'))
-                                        <div class="flex flex-wrap gap-1">
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">PS</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">SALES</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">BOY</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">ND</span>
-                                            <span class="inline-flex items-center rounded bg-[#FEF3C7] px-1.5 py-0.5 font-mono text-xs font-bold text-[#92400E]">LITE</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">SANURI</span>
-                                            <span class="inline-flex items-center rounded bg-[#D1FAE5] px-1.5 py-0.5 font-mono text-xs font-bold text-[#065F46]">SEWAN</span>
-                                            <span class="inline-flex items-center rounded bg-[#D1FAE5] px-1.5 py-0.5 font-mono text-xs font-bold text-[#065F46]">SKM</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">RK</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">KN</span>
-                                        </div>
-                                    @elseif (str_contains(strtoupper($router->nama_router), 'FK'))
-                                        <div class="flex flex-wrap gap-1">
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">FK</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">SN</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">JB</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">JN</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">KD</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">PN</span>
-                                            <span class="inline-flex items-center rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">PGB</span>
-                                        </div>
-                                    @elseif (str_contains(strtoupper($router->nama_router), 'GAYUH'))
-                                        <div class="flex flex-wrap gap-1">
-                                            <span class="inline-flex items-center rounded bg-[#FEE2E2] px-2 py-0.5 font-mono text-xs font-bold text-[#991B1B]">GAMER (&gt;20M)</span>
-                                        </div>
                                     @else
                                         <div class="flex flex-wrap gap-1">
-                                            @forelse ($router->sales as $sale)
-                                                <span class="inline-flex items-center rounded bg-[#EDF5FC] px-1.5 py-0.5 font-mono text-xs font-bold text-[#005F99]">{{ $sale->kode_sales_ip }}</span>
+                                            @forelse ($slotMeta['badges'] as $badge)
+                                                <span class="inline-flex items-center rounded px-1.5 py-0.5 font-mono text-xs font-bold {{ $badge['classes'] }}">{{ $badge['label'] }}</span>
                                             @empty
                                                 <span class="text-xs text-[#2C5270]">-</span>
                                             @endforelse
@@ -228,7 +204,7 @@
                                             method="POST"
                                             action="{{ route('admin.routers.destroy', $router) }}"
                                             class="inline-block"
-                                            onsubmit="return confirm('Hapus router {{ $router->nama_router }}?');">
+                                            data-confirm="Hapus router {{ $router->nama_router }}?">
                                             @csrf
                                             @method('DELETE')
                                             <button

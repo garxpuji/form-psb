@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SyncMikrotikSlotsJob;
 use App\Models\PsbOrder;
 use App\Models\Router;
 use App\Models\Sale;
 use App\Services\MikrotikProvisionerService;
 use App\Services\TelegramService;
+use App\Support\SqlLikeHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -46,23 +50,28 @@ class DashboardController extends Controller
             $ordersQuery->where('sales_id', (int) $salesFilter);
         }
 
-        if ($search !== '') {
-            $ordersQuery->where(function ($q) use ($search): void {
-                $q->where('nama_pelanggan', 'like', "%{$search}%")
-                    ->orWhere('hasil_poe_ip', 'like', "%{$search}%")
-                    ->orWhere('mac_address', 'like', "%{$search}%")
-                    ->orWhere('nama_teknisi', 'like', "%{$search}%")
-                    ->orWhere('no_tlp', 'like', "%{$search}%");
-            });
-        }
+        SqlLikeHelper::whereAnyLike(
+            $ordersQuery,
+            ['nama_pelanggan', 'hasil_poe_ip', 'mac_address', 'nama_teknisi', 'no_tlp'],
+            $search
+        );
 
         $orders = $ordersQuery->paginate(15)->withQueryString();
 
+        $aggregates = PsbOrder::query()
+            ->selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN status_sync = 'success' THEN 1 ELSE 0 END) as success,
+                SUM(CASE WHEN status_sync = 'failed' THEN 1 ELSE 0 END) as failed,
+                SUM(CASE WHEN status_sync = 'pending' THEN 1 ELSE 0 END) as pending
+            ")
+            ->first();
+
         $stats = [
-            'total' => PsbOrder::count(),
-            'success' => PsbOrder::where('status_sync', 'success')->count(),
-            'failed' => PsbOrder::where('status_sync', 'failed')->count(),
-            'pending' => PsbOrder::where('status_sync', 'pending')->count(),
+            'total' => (int) ($aggregates->total ?? 0),
+            'success' => (int) ($aggregates->success ?? 0),
+            'failed' => (int) ($aggregates->failed ?? 0),
+            'pending' => (int) ($aggregates->pending ?? 0),
         ];
 
         $distributionRouters = Router::query()
@@ -147,14 +156,19 @@ class DashboardController extends Controller
                     "Retry Provisioning berhasil untuk {$order->nama_pelanggan}. Hasil POE/IP: {$hasilPoeIp}"
                 );
             } catch (\Throwable $e) {
+                Log::warning('Retry provisioning MikroTik gagal.', [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage(),
+                ]);
+
                 $order->update([
                     'status_sync' => 'failed',
-                    'error_log' => $e->getMessage(),
+                    'error_log' => Str::limit($e->getMessage(), 1000),
                 ]);
 
                 return back()->with(
                     'error',
-                    "Retry Provisioning gagal untuk {$order->nama_pelanggan}: {$e->getMessage()}"
+                    "Retry Provisioning gagal untuk {$order->nama_pelanggan}. Cek Error Log atau koneksi RouterOS API."
                 );
             }
         } finally {
@@ -163,30 +177,57 @@ class DashboardController extends Controller
     }
 
     /**
-     * Trigger manual execution of `php artisan mikrotik:sync-slots` from the NOC Dashboard or Slot Monitor.
+     * Trigger manual execution of `mikrotik:sync-slots` from the NOC Dashboard or Slot Monitor.
      */
     public function syncSlots(Request $request): RedirectResponse
     {
-        $routerId = $request->input('router_id');
-        $params = [];
+        $validated = $request->validate([
+            'router_id' => ['nullable', 'integer', 'exists:routers,id'],
+        ]);
 
-        if ($routerId !== null && $routerId !== '') {
-            $params['--router_id'] = (int) $routerId;
-        }
+        $routerId = isset($validated['router_id']) ? (int) $validated['router_id'] : null;
 
-        $exitCode = Artisan::call('mikrotik:sync-slots', $params);
-        $output = trim(Artisan::output());
+        if (config('queue.default') !== 'sync') {
+            SyncMikrotikSlotsJob::dispatch($routerId);
 
-        if ($exitCode === 0) {
             return back()->with(
                 'success',
-                'Sinkronisasi slot MikroTik selesai dijalankan. '.($output !== '' ? "({$output})" : '')
+                'Sinkronisasi slot MikroTik telah dijadwalkan di background queue. Segarkan halaman beberapa saat lagi untuk melihat status terbaru.'
             );
         }
 
-        return back()->with(
-            'error',
-            'Sinkronisasi slot selesai dengan peringatan/error: '.($output !== '' ? $output : 'Cek koneksi RouterOS API.')
-        );
+        $lockKey = 'mikrotik-sync-slots-'.($routerId ?? 'all');
+        $lock = Cache::lock($lockKey, 120);
+
+        if (! $lock->get()) {
+            return back()->with(
+                'error',
+                'Sinkronisasi slot MikroTik sedang berjalan. Mohon tunggu beberapa saat.'
+            );
+        }
+
+        try {
+            $params = [];
+            if ($routerId !== null) {
+                $params['--router_id'] = $routerId;
+            }
+
+            $exitCode = Artisan::call('mikrotik:sync-slots', $params);
+            $output = trim(Artisan::output());
+
+            if ($exitCode === 0) {
+                return back()->with(
+                    'success',
+                    'Sinkronisasi slot MikroTik selesai dijalankan. '.($output !== '' ? "({$output})" : '')
+                );
+            }
+
+            return back()->with(
+                'error',
+                'Sinkronisasi slot selesai dengan peringatan/error. Periksa log aplikasi dan koneksi RouterOS API.'
+            );
+        } finally {
+            $lock->release();
+        }
     }
 }

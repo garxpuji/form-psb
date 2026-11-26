@@ -8,6 +8,7 @@ use App\Models\Odp;
 use App\Models\PsbOrder;
 use App\Models\Router;
 use App\Models\RouterIpSlot;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RouterOS\Client;
@@ -19,6 +20,15 @@ use RuntimeException;
 
 class MikrotikProvisionerService
 {
+    public function __construct(
+        private readonly ?PsbRoutingResolver $routingResolver = null,
+    ) {
+    }
+
+    private function resolver(): PsbRoutingResolver
+    {
+        return $this->routingResolver ?? new PsbRoutingResolver;
+    }
     public static function normalizeMacAddress(string $rawMac): string
     {
         $hexOnly = strtoupper((string) preg_replace('/[^0-9A-Fa-f]/', '', $rawMac));
@@ -112,19 +122,22 @@ class MikrotikProvisionerService
 
         $client = $this->createClient($pppoeRouter);
 
-        return DB::transaction(function () use ($order, $client): string {
-            // Lock the ODP row so concurrent submissions never generate duplicate PPPoE sequence numbers.
-            $lockedOdp = Odp::where('id', $order->odp_id)
-                ->lockForUpdate()
-                ->first();
+        // Serialize per-ODP PPPoE allocation via cache lock instead of holding an InnoDB row lock across network I/O.
+        $lock = Cache::lock("mikrotik-pppoe-odp-{$order->odp_id}", 20);
+        $lock->block(5);
 
-            if ($lockedOdp === null) {
-                throw new RuntimeException('ODP tidak ditemukan saat mengunci sequence PPPoE.');
+        try {
+            $odp = Odp::find($order->odp_id);
+
+            if ($odp === null) {
+                throw new RuntimeException('ODP tidak ditemukan saat mengalokasikan sequence PPPoE.');
             }
 
-            $secrets = $this->queryAndRead($client, new Query('/ppp/secret/print'));
+            $secretsQuery = (new Query('/ppp/secret/print'))
+                ->equal('.proplist', 'name');
+            $secrets = $this->queryAndRead($client, $secretsQuery);
 
-            $prefix = "{$lockedOdp->kode_odp}_01_";
+            $prefix = "{$odp->kode_odp}_01_";
             $mikrotikMaxSeq = 0;
 
             foreach ($secrets as $secret) {
@@ -146,15 +159,15 @@ class MikrotikProvisionerService
                 }
             }
 
-            $nextSeq = max($mikrotikMaxSeq, (int) $lockedOdp->last_seq) + 1;
+            $nextSeq = max($mikrotikMaxSeq, (int) $odp->last_seq) + 1;
             $paddedSeq = str_pad((string) $nextSeq, 5, '0', STR_PAD_LEFT);
 
             $cleanCustomerName = $this->cleanCustomerNameForPppoe($order->nama_pelanggan);
-            $kodeSalesPppoe = $order->sales?->kode_sales_pppoe ?? '01';
+            $kodeSalesPppoe = $this->resolver()->defaultPppoeSalesCode($order->sales);
 
-            $pppoeUsername = "{$lockedOdp->kode_odp}_01_{$kodeSalesPppoe}_{$paddedSeq}_{$cleanCustomerName}";
+            $pppoeUsername = "{$odp->kode_odp}_01_{$kodeSalesPppoe}_{$paddedSeq}_{$cleanCustomerName}";
             $defaultPassword = (string) config('services.mikrotik.pppoe_default_password', '123456');
-            $comment = self::formatDateComment()." | ODP:{$lockedOdp->nama_odp} P:{$order->port}";
+            $comment = self::formatDateComment()." | ODP:{$odp->nama_odp} P:{$order->port}";
 
             $addQuery = (new Query('/ppp/secret/add'))
                 ->equal('name', $pppoeUsername)
@@ -165,12 +178,22 @@ class MikrotikProvisionerService
 
             $this->queryAndRead($client, $addQuery);
 
-            $lockedOdp->update([
-                'last_seq' => $nextSeq,
-            ]);
+            DB::transaction(function () use ($odp, $nextSeq): void {
+                $lockedOdp = Odp::where('id', $odp->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($lockedOdp !== null) {
+                    $lockedOdp->update([
+                        'last_seq' => max((int) $lockedOdp->last_seq, $nextSeq),
+                    ]);
+                }
+            });
 
             return $pppoeUsername;
-        });
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -180,70 +203,7 @@ class MikrotikProvisionerService
      */
     public function resolveRoutingContext(PsbOrder $order): array
     {
-        $order->loadMissing(['odp', 'paket', 'sales.ipRouter']);
-
-        $sales = $order->sales;
-        $isGayuh = $sales === null || $sales->kode_sales_pppoe === '01';
-
-        if ($isGayuh) {
-            $speed = 10;
-            if ($order->paket !== null) {
-                if (preg_match('/(\d+)\s*(?:mbps|m)/i', $order->paket->nama_paket, $m)) {
-                    $speed = (int) $m[1];
-                } elseif (preg_match('/(\d+)\s*M/i', (string) $order->paket->queue_max_limit, $m)) {
-                    $speed = (int) $m[1];
-                }
-            }
-
-            if ($speed <= 20) {
-                $router = Router::where('nama_router', 'RO_POS1')->first()
-                    ?? Router::where('is_pppoe_server', false)->orderBy('id')->firstOrFail();
-
-                return [
-                    'router' => $router,
-                    'queue_prefix' => 'LITE',
-                ];
-            }
-
-            $router = Router::where('nama_router', 'RO_GAYUH')->first()
-                ?? Router::where('is_pppoe_server', false)->orderBy('id')->firstOrFail();
-
-            return [
-                'router' => $router,
-                'queue_prefix' => 'GAMER',
-            ];
-        }
-
-        // HABUDIN (Kode PPPoE 09)
-        if ($sales->kode_sales_pppoe === '09') {
-            $router = Router::where('nama_router', 'RO_POS1')->first()
-                ?? $sales->ipRouter
-                ?? Router::where('is_pppoe_server', false)->orderBy('id')->firstOrFail();
-
-            $odpName = strtoupper(trim((string) ($order->odp?->nama_odp ?? '')));
-            if (str_starts_with($odpName, 'GSMA')) {
-                return [
-                    'router' => $router,
-                    'queue_prefix' => 'SKM',
-                ];
-            }
-
-            return [
-                'router' => $router,
-                'queue_prefix' => 'SEWAN',
-            ];
-        }
-
-        // Standard Sales mapping
-        $router = $sales->ipRouter
-            ?? Router::where('is_pppoe_server', false)->orderBy('id')->firstOrFail();
-
-        $salesPrefix = strtoupper(trim((string) $sales->kode_sales_ip));
-
-        return [
-            'router' => $router,
-            'queue_prefix' => $salesPrefix !== '' ? $salesPrefix : 'CLIENT',
-        ];
+        return $this->resolver()->resolveStaticIpContext($order);
     }
 
     protected function provisionStaticIp(PsbOrder $order): string
@@ -259,21 +219,34 @@ class MikrotikProvisionerService
         $formattedMac = self::normalizeMacAddress($order->mac_address);
         $client = $this->createClient($router);
 
-        return DB::transaction(function () use ($order, $router, $salesPrefix, $formattedMac, $client): string {
-            while (true) {
-                $slot = RouterIpSlot::where('router_id', $router->id)
+        while (true) {
+            // Claim candidate slot inside a sub-millisecond DB transaction so no row locks stay open over network I/O.
+            $slot = DB::transaction(function () use ($router): ?RouterIpSlot {
+                $candidate = RouterIpSlot::where('router_id', $router->id)
                     ->where('status', 'available')
                     ->orderBy('id', 'asc')
                     ->lockForUpdate()
                     ->first();
 
-                if ($slot === null) {
-                    throw new RuntimeException("Slot Simple Queue kosong habis pada router {$router->nama_router}");
+                if ($candidate === null) {
+                    return null;
                 }
 
-                $ip = $slot->ip_address;
+                $candidate->update(['status' => 'used']);
 
+                return $candidate;
+            });
+
+            if ($slot === null) {
+                throw new RuntimeException("Slot Simple Queue kosong habis pada router {$router->nama_router}");
+            }
+
+            $ip = $slot->ip_address;
+            $queueSetSucceeded = false;
+
+            try {
                 $queueQuery = (new Query('/queue/simple/print'))
+                    ->equal('.proplist', '.id,name,target')
                     ->where('target', "{$ip}/32");
                 $queues = $this->queryAndRead($client, $queueQuery);
 
@@ -289,6 +262,7 @@ class MikrotikProvisionerService
                     && preg_match('/^CLIENT-\d+$/i', (string) $liveQueue['name']) === 1;
 
                 $arpQuery = (new Query('/ip/arp/print'))
+                    ->equal('.proplist', '.id,address,dynamic')
                     ->where('address', $ip);
                 $arpEntries = $this->queryAndRead($client, $arpQuery);
 
@@ -309,6 +283,7 @@ class MikrotikProvisionerService
                 }
 
                 $expiredQuery = (new Query('/ip/firewall/address-list/print'))
+                    ->equal('.proplist', 'disabled')
                     ->where('list', 'EXPIRED')
                     ->where('address', $ip);
                 $expiredEntries = $this->queryAndRead($client, $expiredQuery);
@@ -354,6 +329,7 @@ class MikrotikProvisionerService
                     ->equal('disabled', 'no');
 
                 $this->queryAndRead($client, $setQueueQuery);
+                $queueSetSucceeded = true;
 
                 // Remove dynamic ARP entries first so RouterOS does not reject the static ARP as a duplicate.
                 foreach ($dynamicArpIds as $dynamicArpId) {
@@ -378,8 +354,15 @@ class MikrotikProvisionerService
                 ]);
 
                 return $ip;
+            } catch (\Throwable $e) {
+                // If RouterOS failed before queue configuration changed, release the reserved slot back to available.
+                if (! $queueSetSucceeded) {
+                    $slot->update(['status' => 'available']);
+                }
+
+                throw $e;
             }
-        });
+        }
     }
 
     /**

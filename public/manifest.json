@@ -1,7 +1,7 @@
 {
-    "name": "ISP Auto-PSB Provisioning",
+    "name": "Gayuhnet ISP Auto-PSB",
     "short_name": "Auto-PSB",
-    "description": "Aplikasi Form Pemasangan Baru (PSB) & Auto-Provisioning MikroTik ISP",
+    "description": "Formulir Pemasangan Baru (PSB) dan Panel NOC Gayuhnet",
     "start_url": "/psb/create",
     "scope": "/",
     "display": "standalone",
@@ -9,6 +9,11 @@
     "background_color": "#EDF5FC",
     "theme_color": "#072A47",
     "icons": [
+        {
+            "src": "/images/gayuhnet-icon.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
         {
             "src": "/favicon.ico",
             "sizes": "48x48",

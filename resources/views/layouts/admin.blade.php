@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#072A47">
+    <link rel="icon" type="image/png" href="{{ asset('images/gayuhnet-icon.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/gayuhnet-icon.png') }}">
     <link rel="manifest" href="/manifest.json">
 
     <title>{{ $title ?? 'Panel NOC' }} - {{ config('app.name', 'ISP Auto-PSB') }}</title>
@@ -38,8 +40,13 @@
         <header class="ocean-sidebar sticky top-0 z-40 border-b border-[#124670] bg-[#072A47] text-white lg:hidden">
             <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6">
                 <a href="{{ route('admin.dashboard') }}" class="flex min-h-[44px] min-w-0 items-center gap-2.5 font-bold tracking-tight text-white">
-                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#7DD3FC] bg-[#005F99] font-mono text-xs font-extrabold text-white">
-                        NOC
+                    <span class="inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-lg bg-white p-1">
+                        <img
+                            src="{{ asset('images/gayuhnet-logo.png') }}"
+                            alt="Gayuhnet"
+                            width="480"
+                            height="420"
+                            class="h-full w-auto object-contain">
                     </span>
                     <div class="min-w-0">
                         <div class="truncate text-sm font-bold leading-tight text-white">Auto-PSB Control</div>
@@ -100,8 +107,13 @@
         <aside class="ocean-sidebar hidden w-64 shrink-0 flex-col justify-between border-r border-[#124670] bg-[#072A47] text-white lg:flex">
             <div class="p-4">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 rounded-xl border border-[#174E7C] bg-[#0B3B63] p-3">
-                    <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#7DD3FC] bg-[#005F99] font-mono text-xs font-extrabold text-white">
-                        NOC
+                    <span class="inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-lg bg-white p-1">
+                        <img
+                            src="{{ asset('images/gayuhnet-logo.png') }}"
+                            alt="Gayuhnet"
+                            width="480"
+                            height="420"
+                            class="h-full w-auto object-contain">
                     </span>
                     <div class="min-w-0">
                         <div class="truncate text-sm font-extrabold tracking-tight text-white">Auto-PSB Control</div>

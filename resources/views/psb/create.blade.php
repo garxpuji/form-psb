@@ -55,8 +55,13 @@ $psbFormConfig = [
     <header class="border-b border-[#124670] bg-[#072A47] text-white">
         <div class="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-3 px-3.5 py-3 sm:px-6 lg:px-8">
             <div class="flex items-center gap-3">
-                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#7DD3FC] bg-[#005F99] font-mono text-xs font-extrabold text-white">
-                    PSB
+                <span class="inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-lg bg-white p-1">
+                    <img
+                        src="{{ asset('images/gayuhnet-logo.png') }}"
+                        alt="Gayuhnet"
+                        width="480"
+                        height="420"
+                        class="h-full w-auto object-contain">
                 </span>
                 <div>
                     <div class="flex flex-wrap items-center gap-2">

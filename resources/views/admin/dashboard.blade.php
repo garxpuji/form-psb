@@ -61,7 +61,7 @@
         <div class="space-y-4 xl:col-span-9">
             <form method="GET" action="{{ route('admin.dashboard') }}" class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-3.5 shadow-sm sm:p-4">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-12">
-                    <div class="sm:col-span-2 2xl:col-span-4">
+                    <div class="sm:col-span-2 2xl:col-span-3">
                         <label for="q" class="block text-xs font-bold uppercase text-[#06233B]">Cari Pelanggan / POE / IP / MAC / Teknisi</label>
                         <input
                             id="q"
@@ -73,7 +73,7 @@
                     </div>
 
                     <div class="2xl:col-span-2">
-                        <label for="status_sync" class="block text-xs font-bold uppercase text-[#06233B]">Status Sync</label>
+                        <label for="status_sync" class="block text-xs font-bold uppercase text-[#06233B]">Status MikroTik</label>
                         <select
                             id="status_sync"
                             name="status_sync"
@@ -86,14 +86,29 @@
                     </div>
 
                     <div class="2xl:col-span-2">
-                        <label for="tipe_koneksi" class="block text-xs font-bold uppercase text-[#06233B]">Tipe Koneksi</label>
+                        <label for="billing_status" class="block text-xs font-bold uppercase text-[#06233B]">Status Billing</label>
+                        <select
+                            id="billing_status"
+                            name="billing_status"
+                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                            <option value="">Semua Billing</option>
+                            <option value="success" @selected(($filters['billing_status'] ?? '')==='success')>Billing Sukses</option>
+                            <option value="pending" @selected(($filters['billing_status'] ?? '')==='pending')>Billing Antre</option>
+                            <option value="failed" @selected(($filters['billing_status'] ?? '')==='failed')>Billing Gagal</option>
+                            <option value="unmatched" @selected(($filters['billing_status'] ?? '')==='unmatched')>Unmatched Rule</option>
+                            <option value="skipped" @selected(($filters['billing_status'] ?? '')==='skipped')>Skipped</option>
+                        </select>
+                    </div>
+
+                    <div class="2xl:col-span-1">
+                        <label for="tipe_koneksi" class="block text-xs font-bold uppercase text-[#06233B]">Tipe</label>
                         <select
                             id="tipe_koneksi"
                             name="tipe_koneksi"
                             class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                            <option value="">Semua Tipe</option>
-                            <option value="pppoe" @selected($filters['tipe_koneksi']==='pppoe')>PPPoE [Upgrade]</option>
-                            <option value="static_ip" @selected($filters['tipe_koneksi']==='static_ip')>Static IP [Belum]</option>
+                            <option value="">Semua</option>
+                            <option value="pppoe" @selected($filters['tipe_koneksi']==='pppoe')>PPPoE</option>
+                            <option value="static_ip" @selected($filters['tipe_koneksi']==='static_ip')>Static IP</option>
                         </select>
                     </div>
 
@@ -169,6 +184,44 @@
                                             Retry Provisioning
                                         </button>
                                     </form>
+                                    @else
+                                    <div class="mt-2 space-y-1">
+                                        @if ($order->billing_status === 'success')
+                                            <span class="inline-flex items-center rounded-md border border-[#059669] bg-[#D1FAE5] px-2 py-0.5 font-mono text-[11px] font-bold text-[#065F46]">
+                                                BILLING OK
+                                            </span>
+                                            <div class="font-mono text-[11px] font-bold text-[#06233B]">{{ $order->billing_customer_id }}</div>
+                                            @if ($order->billingTenant)
+                                                <div class="font-mono text-[10px] text-[#2C5270]">{{ $order->billingTenant->code }}</div>
+                                            @endif
+                                        @elseif ($order->billing_status === 'pending')
+                                            <span class="inline-flex items-center rounded-md border border-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#075985]">
+                                                BILLING ANTRE
+                                            </span>
+                                            @if ($order->billingTenant)
+                                                <div class="font-mono text-[10px] text-[#2C5270]">{{ $order->billingTenant->code }}</div>
+                                            @endif
+                                        @elseif ($order->billing_status === 'failed')
+                                            <span class="inline-flex items-center rounded-md border border-[#DC2626] bg-[#FEE2E2] px-2 py-0.5 font-mono text-[11px] font-bold text-[#991B1B]">
+                                                BILLING GAGAL
+                                            </span>
+                                        @elseif ($order->billing_status === 'unmatched')
+                                            <span class="inline-flex items-center rounded-md border border-[#D97706] bg-[#FEF3C7] px-2 py-0.5 font-mono text-[11px] font-bold text-[#78350F]">
+                                                NO BILLING RULE
+                                            </span>
+                                        @endif
+
+                                        @if ($order->billing_status !== 'success')
+                                            <form method="POST" action="{{ route('admin.orders.retry-billing', $order) }}" class="pt-1">
+                                                @csrf
+                                                <button
+                                                    type="submit"
+                                                    class="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-[#005F99] bg-[#EDF5FC] px-2.5 py-1.5 text-[11px] font-bold text-[#005F99] hover:bg-[#005F99] hover:text-white">
+                                                    Retry Billing
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                     @endif
                                 </td>
 
@@ -191,9 +244,19 @@
                                     <div class="text-xs font-extrabold text-[#991B1B]">GAGAL AUTO-CONFIG (CEK NOC)</div>
                                     @endif
 
+                                    @if ($order->queue_name)
+                                    <div class="mt-0.5 font-mono text-[11px] text-[#2C5270]">Queue: {{ $order->queue_name }}</div>
+                                    @endif
+
                                     @if ($order->error_log)
                                     <div class="mt-1.5 max-w-xs rounded-lg border border-[#DC2626] bg-[#FEE2E2] p-2 font-mono text-xs text-[#991B1B]">
                                         {{ $order->error_log }}
+                                    </div>
+                                    @endif
+
+                                    @if ($order->billing_error_log)
+                                    <div class="mt-1.5 max-w-xs rounded-lg border border-[#D97706] bg-[#FEF3C7] p-2 font-mono text-xs text-[#78350F]">
+                                        Billing: {{ $order->billing_error_log }}
                                     </div>
                                     @endif
                                 </td>

@@ -6,9 +6,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncMikrotikSlotsJob;
+use App\Jobs\SyncPsbOrderToBillingJob;
 use App\Models\PsbOrder;
 use App\Models\Router;
 use App\Models\Sale;
+use App\Services\BillingTenantResolver;
 use App\Services\MikrotikProvisionerService;
 use App\Services\TelegramService;
 use App\Support\SqlLikeHelper;
@@ -28,16 +30,27 @@ class DashboardController extends Controller
     public function index(Request $request): View
     {
         $statusFilter = trim((string) $request->query('status_sync', ''));
+        $billingFilter = trim((string) $request->query('billing_status', ''));
         $koneksiFilter = trim((string) $request->query('tipe_koneksi', ''));
         $salesFilter = trim((string) $request->query('sales_id', ''));
         $search = trim((string) $request->query('q', ''));
 
         $ordersQuery = PsbOrder::query()
-            ->with(['user', 'odp', 'paket', 'sales.ipRouter'])
+            ->with(['user', 'odp', 'paket', 'sales.ipRouter', 'billingTenant', 'provisionedRouter'])
             ->latest('id');
 
         if (in_array($statusFilter, ['success', 'failed', 'pending'], true)) {
             $ordersQuery->where('status_sync', $statusFilter);
+        }
+
+        if (in_array($billingFilter, [
+            PsbOrder::BILLING_STATUS_SUCCESS,
+            PsbOrder::BILLING_STATUS_PENDING,
+            PsbOrder::BILLING_STATUS_FAILED,
+            PsbOrder::BILLING_STATUS_UNMATCHED,
+            PsbOrder::BILLING_STATUS_SKIPPED,
+        ], true)) {
+            $ordersQuery->where('billing_status', $billingFilter);
         }
 
         if (in_array($koneksiFilter, ['pppoe', 'static_ip'], true)) {
@@ -93,6 +106,7 @@ class DashboardController extends Controller
             'salesList' => $salesList,
             'filters' => [
                 'status_sync' => $statusFilter,
+                'billing_status' => $billingFilter,
                 'tipe_koneksi' => $koneksiFilter,
                 'sales_id' => $salesFilter,
                 'q' => $search,
@@ -106,7 +120,8 @@ class DashboardController extends Controller
     public function retryProvisioning(
         PsbOrder $order,
         MikrotikProvisionerService $provisioner,
-        TelegramService $telegramService
+        TelegramService $telegramService,
+        BillingTenantResolver $billingResolver
     ): RedirectResponse {
         if ($order->status_sync === 'success') {
             return back()->with(
@@ -140,14 +155,19 @@ class DashboardController extends Controller
             }
 
             try {
-                $hasilPoeIp = $provisioner->provisionOrder($order);
+                $provisioned = $provisioner->provisionOrderWithContext($order);
+                $hasilPoeIp = $provisioned['poe_ip'];
 
                 $order->update([
                     'tipe_koneksi' => $order->tipe_koneksi,
                     'hasil_poe_ip' => $hasilPoeIp,
+                    'provisioned_router_id' => $provisioned['router_id'],
+                    'queue_name' => $provisioned['queue_name'],
                     'status_sync' => 'success',
                     'error_log' => null,
                 ]);
+
+                $billingResolver->queueOrderIfMatched($order);
 
                 $telegramService->sendPsbReport($order->fresh(), $order->user);
 
@@ -174,6 +194,56 @@ class DashboardController extends Controller
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Re-evaluate billing routing rule and queue CI3 billing sync for a provisioned PSB order.
+     */
+    public function retryBilling(
+        PsbOrder $order,
+        BillingTenantResolver $billingResolver
+    ): RedirectResponse {
+        if ($order->status_sync !== 'success') {
+            return back()->with(
+                'error',
+                "Order PSB {$order->nama_pelanggan} belum sukses provisioning MikroTik sehingga belum dapat dikirim ke billing."
+            );
+        }
+
+        if ($order->billing_status === PsbOrder::BILLING_STATUS_SUCCESS) {
+            return back()->with(
+                'error',
+                "Order PSB {$order->nama_pelanggan} sudah tersinkron ke billing ({$order->billing_customer_id})."
+            );
+        }
+
+        $matchedRule = $billingResolver->resolveForOrder($order);
+
+        if ($matchedRule === null || $matchedRule->tenant === null) {
+            $order->update([
+                'billing_tenant_id' => null,
+                'billing_status' => PsbOrder::BILLING_STATUS_UNMATCHED,
+                'billing_error_log' => 'Tidak ada rule routing billing yang cocok. Lengkapi rule di menu Routing Billing lalu klik Retry Billing.',
+            ]);
+
+            return back()->with(
+                'error',
+                "Belum ada rule routing billing yang cocok untuk {$order->nama_pelanggan}. Atur rule di menu Routing Billing terlebih dahulu."
+            );
+        }
+
+        $order->update([
+            'billing_tenant_id' => $matchedRule->billing_tenant_id,
+            'billing_status' => PsbOrder::BILLING_STATUS_PENDING,
+            'billing_error_log' => null,
+        ]);
+
+        SyncPsbOrderToBillingJob::dispatch($order->id)->afterCommit();
+
+        return back()->with(
+            'success',
+            "Sinkronisasi billing untuk {$order->nama_pelanggan} telah dijadwalkan ke tenant {$matchedRule->tenant->name}."
+        );
     }
 
     /**

@@ -49,4 +49,11 @@ return [
         'attempts' => (int) env('MIKROTIK_API_ATTEMPTS', 2),
     ],
 
+    'billing' => [
+        'timeout' => (int) env('BILLING_API_TIMEOUT', 10),
+        'allow_http_in_local' => filter_var(env('BILLING_ALLOW_HTTP_IN_LOCAL', true), FILTER_VALIDATE_BOOL),
+        'ca_bundle' => env('BILLING_CA_BUNDLE', ''),
+        'timezone' => env('BILLING_TIMEZONE', 'Asia/Jakarta'),
+    ],
+
 ];

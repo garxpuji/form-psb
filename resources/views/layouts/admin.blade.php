@@ -31,6 +31,8 @@
         ['route' => 'admin.routers.index', 'label' => 'Master Router', 'desc' => 'Server PPPoE & router distribusi', 'active' => request()->routeIs('admin.routers.*')],
         ['route' => 'admin.sales.index', 'label' => 'Master Sales', 'desc' => 'Kode PAY, KD, PN, JN, JB', 'active' => request()->routeIs('admin.sales.*')],
         ['route' => 'admin.pakets.index', 'label' => 'Master Paket', 'desc' => 'Profil PPPoE & batas kecepatan', 'active' => request()->routeIs('admin.pakets.*')],
+        ['route' => 'admin.billing-tenants.index', 'label' => 'Master Billing', 'desc' => 'Tenant CI3, secret & tes koneksi', 'active' => request()->routeIs('admin.billing-tenants.*')],
+        ['route' => 'admin.billing-rules.index', 'label' => 'Routing Billing', 'desc' => 'Aturan Sales, Router, ODP & uji rute', 'active' => request()->routeIs('admin.billing-rules.*')],
         ['route' => 'admin.telegram-groups.index', 'label' => 'Grup Telegram', 'desc' => 'ID grup & topik laporan tim', 'active' => request()->routeIs('admin.telegram-groups.*')],
         ['route' => 'admin.users.index', 'label' => 'Manajemen User', 'desc' => 'Akun teknisi & penugasan tim', 'active' => request()->routeIs('admin.users.*')],
     ];

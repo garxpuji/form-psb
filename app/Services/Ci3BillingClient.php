@@ -1,0 +1,364 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Models\BillingTenant;
+use App\Models\PsbOrder;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+class Ci3BillingClient
+{
+    /**
+     * Validate tenant base URL against SSRF targets (loopback, link-local metadata, invalid schemes/hosts).
+     * Returns an Indonesian error message if invalid, or null if valid.
+     */
+    public static function validateTenantUrl(string $rawUrl): ?string
+    {
+        $url = trim($rawUrl);
+        if ($url === '') {
+            return 'URL tenant billing wajib diisi.';
+        }
+
+        $parsed = parse_url($url);
+        if (! is_array($parsed)) {
+            return 'Format URL tenant billing tidak valid.';
+        }
+
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $allowHttpLocal = app()->environment(['local', 'testing'])
+            && (bool) config('services.billing.allow_http_in_local', true);
+
+        if ($scheme !== 'https' && ! ($allowHttpLocal && $scheme === 'http')) {
+            return 'URL tenant billing wajib menggunakan protokol HTTPS.';
+        }
+
+        if (isset($parsed['user']) || isset($parsed['pass'])) {
+            return 'URL tenant billing tidak boleh menyertakan kredensial user/password.';
+        }
+
+        $host = strtolower(trim((string) ($parsed['host'] ?? '')));
+        if ($host === '') {
+            return 'Host domain tenant billing tidak ditemukan pada URL.';
+        }
+
+        $unbracketedHost = trim($host, '[]');
+
+        if (in_array($unbracketedHost, ['localhost', '0.0.0.0', '::1', '::'], true)) {
+            return 'Host tenant billing tidak boleh mengarah ke alamat loopback atau lokal server.';
+        }
+
+        if (filter_var($unbracketedHost, FILTER_VALIDATE_IP) !== false) {
+            if (
+                str_starts_with($unbracketedHost, '127.')
+                || str_starts_with($unbracketedHost, '169.254.')
+                || str_starts_with($unbracketedHost, '0.')
+                || str_starts_with($unbracketedHost, 'fe80:')
+            ) {
+                return 'Alamat IP loopback (127.0.0.0/8) atau link-local metadata (169.254.0.0/16) tidak diizinkan.';
+            }
+
+            return null;
+        }
+
+        if (preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i', $unbracketedHost) !== 1) {
+            return 'Masukkan domain (FQDN) atau alamat IP tenant billing yang valid.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Compute the HMAC-SHA256 signature verified by CI3 Psb_sync.
+     */
+    public static function buildSignature(string $secret, int $timestamp, string $rawBody): string
+    {
+        return hash_hmac('sha256', $timestamp.'.'.$rawBody, $secret);
+    }
+
+    /**
+     * Build the minimal JSON payload sent to CI3 (without KTP or installation photos).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildCustomerPayload(PsbOrder $order): array
+    {
+        $order->loadMissing(['odp', 'paket', 'sales', 'provisionedRouter', 'ipSlot']);
+
+        $odpStatus = $order->odp?->status_upgrade
+            ?? ($order->tipe_koneksi === 'pppoe' ? 'upgrade' : 'belum_upgrade');
+
+        $isPppoe = $odpStatus === 'upgrade';
+        $modeUser = $isPppoe ? 'PPPOE' : 'Static';
+
+        if ($isPppoe) {
+            $userMikrotik = trim((string) $order->hasil_poe_ip);
+            if ($userMikrotik === '') {
+                throw new RuntimeException('Username PPPoE belum tersedia pada order PSB ini.');
+            }
+            $userProfile = trim((string) ($order->paket?->pppoe_profile ?? ''));
+            $ipAddress = '';
+        } else {
+            $userMikrotik = trim((string) ($order->queue_name ?: $order->ipSlot?->queue_name ?: ''));
+            if ($userMikrotik === '') {
+                throw new RuntimeException('Nama Simple Queue belum tersedia untuk order Static IP ini.');
+            }
+            $userProfile = '';
+            $ipAddress = trim((string) $order->hasil_poe_ip);
+        }
+
+        return [
+            'external_psb_id' => (int) $order->id,
+            'customer' => [
+                'name' => trim((string) $order->nama_pelanggan),
+                'phone' => trim((string) $order->no_tlp),
+                'address' => trim((string) $order->alamat),
+                'shareloc' => trim((string) $order->shareloc),
+            ],
+            'network' => [
+                'odp_status' => $odpStatus,
+                'mode_user' => $modeUser,
+                'user_mikrotik' => $userMikrotik,
+                'user_profile' => $userProfile,
+                'ip_address' => $ipAddress,
+                'router_name' => trim((string) ($order->provisionedRouter?->nama_router ?? '')),
+                'router_ip' => trim((string) ($order->provisionedRouter?->ip_host ?? '')),
+                'odp_name' => trim((string) ($order->odp?->nama_odp ?? '')),
+                'odp_code' => trim((string) ($order->odp?->kode_odp ?? '')),
+                'odp_port' => (int) $order->port,
+                'mac_address' => trim((string) $order->mac_address),
+            ],
+            'package' => [
+                'name' => trim((string) ($order->paket?->nama_paket ?? '')),
+                'pppoe_profile' => trim((string) ($order->paket?->pppoe_profile ?? '')),
+                'queue_max_limit' => trim((string) ($order->paket?->queue_max_limit ?? '')),
+            ],
+            'meta' => [
+                'sales_name' => trim((string) ($order->sales?->nama_sales ?? 'Tanpa Sales')),
+                'sales_code_ip' => trim((string) ($order->sales?->kode_sales_ip ?? '')),
+                'sales_code_pppoe' => trim((string) ($order->sales?->kode_sales_pppoe ?? '')),
+                'technician_name' => trim((string) $order->nama_teknisi),
+                'installed_at' => ($order->created_at ?? now())->timezone((string) config('services.billing.timezone', 'Asia/Jakarta'))->format('Y-m-d'),
+            ],
+        ];
+    }
+
+    /**
+     * Send a provisioned PSB order to the target CI3 billing tenant.
+     *
+     * @return array{ok: bool, permanent: bool, http_status: int, no_services: ?string, idempotent: bool, message: string}
+     */
+    public function syncCustomer(BillingTenant $tenant, PsbOrder $order): array
+    {
+        $urlError = self::validateTenantUrl($tenant->base_url);
+        if ($urlError !== null) {
+            return [
+                'ok' => false,
+                'permanent' => true,
+                'http_status' => 0,
+                'no_services' => null,
+                'idempotent' => false,
+                'message' => $urlError,
+            ];
+        }
+
+        try {
+            $payload = $this->buildCustomerPayload($order);
+        } catch (RuntimeException $e) {
+            return [
+                'ok' => false,
+                'permanent' => true,
+                'http_status' => 0,
+                'no_services' => null,
+                'idempotent' => false,
+                'message' => $e->getMessage(),
+            ];
+        }
+
+        $rawBody = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $timestamp = now()->timestamp;
+        $signature = self::buildSignature((string) $tenant->api_secret, $timestamp, $rawBody);
+        $timeout = max(3, min(60, (int) ($tenant->timeout_seconds ?: config('services.billing.timeout', 10))));
+
+        try {
+            $response = $this->newHttpClient($timeout)
+                ->withHeaders([
+                    'X-PSB-Tenant' => $tenant->code,
+                    'X-PSB-Timestamp' => (string) $timestamp,
+                    'X-PSB-Idempotency-Key' => 'psb-order-'.$order->id,
+                    'X-PSB-Signature' => $signature,
+                ])
+                ->withBody($rawBody, 'application/json')
+                ->post($tenant->customerEndpointUrl());
+        } catch (ConnectionException $e) {
+            return [
+                'ok' => false,
+                'permanent' => false,
+                'http_status' => 0,
+                'no_services' => null,
+                'idempotent' => false,
+                'message' => 'Gagal terhubung ke billing '.$tenant->code.': '.Str::limit($e->getMessage(), 300),
+            ];
+        }
+
+        $httpStatus = $response->status();
+        $json = $response->json();
+        $data = is_array($json) ? $json : [];
+
+        if (in_array($httpStatus, [200, 201], true) && ($data['status'] ?? false) === true) {
+            $noServices = trim((string) ($data['no_services'] ?? ($data['data']['no_services'] ?? '')));
+
+            if ($noServices !== '') {
+                return [
+                    'ok' => true,
+                    'permanent' => false,
+                    'http_status' => $httpStatus,
+                    'no_services' => $noServices,
+                    'idempotent' => (bool) ($data['idempotent'] ?? ($data['data']['idempotent'] ?? false)),
+                    'message' => trim((string) ($data['message'] ?? 'Pelanggan berhasil disinkronkan.')),
+                ];
+            }
+        }
+
+        $remoteMessage = trim((string) ($data['message'] ?? ''));
+        if ($remoteMessage === '') {
+            $remoteMessage = 'Billing mengembalikan HTTP '.$httpStatus.' dengan respons tidak valid.';
+        }
+
+        $isPermanent = in_array($httpStatus, [400, 401, 403, 404, 405, 409, 422], true);
+
+        return [
+            'ok' => false,
+            'permanent' => $isPermanent,
+            'http_status' => $httpStatus,
+            'no_services' => null,
+            'idempotent' => false,
+            'message' => Str::limit($remoteMessage, 500),
+        ];
+    }
+
+    /**
+     * Check connectivity and HMAC authentication against a CI3 billing tenant's health endpoint.
+     *
+     * @return array{ok: bool, http_status: int, message: string, data: array<string, mixed>}
+     */
+    public function checkHealth(BillingTenant $tenant, bool $persistResult = true): array
+    {
+        $urlError = self::validateTenantUrl($tenant->base_url);
+        if ($urlError !== null) {
+            if ($persistResult) {
+                $tenant->update([
+                    'last_health_check_at' => now(),
+                    'last_health_status' => 'unhealthy',
+                    'last_health_message' => Str::limit($urlError, 255),
+                ]);
+            }
+
+            return [
+                'ok' => false,
+                'http_status' => 0,
+                'message' => $urlError,
+                'data' => [],
+            ];
+        }
+
+        $timestamp = now()->timestamp;
+        $signature = self::buildSignature((string) $tenant->api_secret, $timestamp, '');
+        $timeout = max(3, min(30, (int) ($tenant->timeout_seconds ?: config('services.billing.timeout', 10))));
+
+        try {
+            $response = $this->newHttpClient($timeout)
+                ->withHeaders([
+                    'X-PSB-Tenant' => $tenant->code,
+                    'X-PSB-Timestamp' => (string) $timestamp,
+                    'X-PSB-Signature' => $signature,
+                ])
+                ->get($tenant->healthEndpointUrl());
+        } catch (ConnectionException $e) {
+            $msg = 'Koneksi timeout atau ditolak oleh server billing.';
+
+            if ($persistResult) {
+                $tenant->update([
+                    'last_health_check_at' => now(),
+                    'last_health_status' => 'unhealthy',
+                    'last_health_message' => $msg,
+                ]);
+            }
+
+            return [
+                'ok' => false,
+                'http_status' => 0,
+                'message' => $msg,
+                'data' => [],
+            ];
+        }
+
+        $httpStatus = $response->status();
+        $json = $response->json();
+        $data = is_array($json) ? $json : [];
+
+        if ($httpStatus === 200 && ($data['status'] ?? false) === true) {
+            $packages = isset($data['active_packages']) ? (int) $data['active_packages'] : null;
+            $routers = isset($data['routers']) ? (int) $data['routers'] : null;
+            $summary = 'Terhubung & terautentikasi';
+            if ($packages !== null && $routers !== null) {
+                $summary .= " ({$routers} router, {$packages} paket aktif)";
+            }
+
+            if ($persistResult) {
+                $tenant->update([
+                    'last_health_check_at' => now(),
+                    'last_health_status' => 'healthy',
+                    'last_health_message' => Str::limit($summary, 255),
+                ]);
+            }
+
+            return [
+                'ok' => true,
+                'http_status' => 200,
+                'message' => $summary,
+                'data' => $data,
+            ];
+        }
+
+        $msg = trim((string) ($data['message'] ?? ''));
+        if ($msg === '') {
+            $msg = "Endpoint health mengembalikan HTTP {$httpStatus}.";
+        }
+
+        if ($persistResult) {
+            $tenant->update([
+                'last_health_check_at' => now(),
+                'last_health_status' => 'unhealthy',
+                'last_health_message' => Str::limit($msg, 255),
+            ]);
+        }
+
+        return [
+            'ok' => false,
+            'http_status' => $httpStatus,
+            'message' => $msg,
+            'data' => $data,
+        ];
+    }
+
+    private function newHttpClient(int $timeout): PendingRequest
+    {
+        $client = Http::timeout($timeout)
+            ->connectTimeout(min($timeout, 5))
+            ->withoutRedirecting()
+            ->acceptJson();
+
+        $caBundle = trim((string) config('services.billing.ca_bundle', ''));
+        if ($caBundle !== '' && is_file($caBundle)) {
+            $client = $client->withOptions(['verify' => $caBundle]);
+        }
+
+        return $client;
+    }
+}

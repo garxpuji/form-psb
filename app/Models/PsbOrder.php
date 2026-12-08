@@ -13,6 +13,16 @@ class PsbOrder extends Model
 {
     use HasFactory;
 
+    public const BILLING_STATUS_SKIPPED = 'skipped';
+
+    public const BILLING_STATUS_UNMATCHED = 'unmatched';
+
+    public const BILLING_STATUS_PENDING = 'pending';
+
+    public const BILLING_STATUS_SUCCESS = 'success';
+
+    public const BILLING_STATUS_FAILED = 'failed';
+
     /**
      * Mandatory installation photo fields and human-readable labels.
      *
@@ -67,8 +77,15 @@ class PsbOrder extends Model
         'foto_rumah_pelanggan',
         'tipe_koneksi',
         'hasil_poe_ip',
+        'provisioned_router_id',
+        'queue_name',
         'status_sync',
         'error_log',
+        'billing_tenant_id',
+        'billing_status',
+        'billing_customer_id',
+        'billing_synced_at',
+        'billing_error_log',
     ];
 
     /**
@@ -84,6 +101,9 @@ class PsbOrder extends Model
             'port' => 'integer',
             'paket_id' => 'integer',
             'sales_id' => 'integer',
+            'provisioned_router_id' => 'integer',
+            'billing_tenant_id' => 'integer',
+            'billing_synced_at' => 'datetime',
         ];
     }
 
@@ -192,5 +212,25 @@ class PsbOrder extends Model
     public function ipSlot(): HasOne
     {
         return $this->hasOne(RouterIpSlot::class, 'psb_order_id');
+    }
+
+    /**
+     * Router where this order was actually provisioned.
+     *
+     * @return BelongsTo<Router, $this>
+     */
+    public function provisionedRouter(): BelongsTo
+    {
+        return $this->belongsTo(Router::class, 'provisioned_router_id');
+    }
+
+    /**
+     * Target CI3 billing tenant for this order.
+     *
+     * @return BelongsTo<BillingTenant, $this>
+     */
+    public function billingTenant(): BelongsTo
+    {
+        return $this->belongsTo(BillingTenant::class, 'billing_tenant_id');
     }
 }

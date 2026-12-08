@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\BillingRoutingRuleController;
+use App\Http\Controllers\Admin\BillingTenantController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HistoryController;
 use App\Http\Controllers\Admin\OdpController;
@@ -50,6 +52,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                 ->name('orders.photo');
             Route::post('/orders/{order}/retry', [DashboardController::class, 'retryProvisioning'])
                 ->name('orders.retry');
+            Route::post('/orders/{order}/retry-billing', [DashboardController::class, 'retryBilling'])
+                ->name('orders.retry-billing');
             Route::post('/slots/sync', [DashboardController::class, 'syncSlots'])
                 ->name('slots.sync');
 
@@ -60,7 +64,17 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                     ->name('routers.test-connection');
                 Route::post('/telegram-groups/test-connection', [TelegramGroupController::class, 'testConnection'])
                     ->name('telegram-groups.test-connection');
+                Route::post('/billing-tenants/{billing_tenant}/test-connection', [BillingTenantController::class, 'testConnection'])
+                    ->name('billing-tenants.test-connection');
             });
+
+            Route::post('/billing-tenants/import', [BillingTenantController::class, 'importCsv'])
+                ->name('billing-tenants.import');
+            Route::resource('billing-tenants', BillingTenantController::class)->only(['index', 'store', 'update', 'destroy']);
+
+            Route::post('/billing-rules/import', [BillingRoutingRuleController::class, 'importCsv'])
+                ->name('billing-rules.import');
+            Route::resource('billing-rules', BillingRoutingRuleController::class)->only(['index', 'store', 'update', 'destroy']);
 
             Route::resource('routers', RouterController::class)->only(['index', 'store', 'update', 'destroy']);
             Route::resource('sales', SaleController::class)->only(['index', 'store', 'update', 'destroy']);

@@ -20,6 +20,11 @@ use RuntimeException;
 
 class MikrotikProvisionerService
 {
+    /**
+     * @var array{router_id: int, queue_name: ?string}|null
+     */
+    private ?array $lastProvisionContext = null;
+
     public function __construct(
         private readonly ?PsbRoutingResolver $routingResolver = null,
     ) {
@@ -95,6 +100,56 @@ class MikrotikProvisionerService
         }
 
         return $version;
+    }
+
+    /**
+     * Provision the order and return router & queue metadata needed for CI3 billing sync.
+     *
+     * @return array{poe_ip: string, router_id: ?int, queue_name: ?string}
+     */
+    public function provisionOrderWithContext(PsbOrder $order): array
+    {
+        $this->lastProvisionContext = null;
+
+        $poeIp = $this->provisionOrder($order);
+
+        if ($this->lastProvisionContext !== null) {
+            return [
+                'poe_ip' => $poeIp,
+                'router_id' => $this->lastProvisionContext['router_id'],
+                'queue_name' => $this->lastProvisionContext['queue_name'],
+            ];
+        }
+
+        // Fallback when provisionOrder() is mocked in tests or overridden by subclasses.
+        $order->loadMissing(['odp', 'paket', 'sales.ipRouter']);
+
+        if ($order->odp?->status_upgrade === 'upgrade') {
+            $routerId = Router::where('is_pppoe_server', true)->value('id');
+
+            return [
+                'poe_ip' => $poeIp,
+                'router_id' => $routerId !== null ? (int) $routerId : null,
+                'queue_name' => null,
+            ];
+        }
+
+        $slot = RouterIpSlot::where('psb_order_id', $order->id)->first();
+        if ($slot !== null) {
+            return [
+                'poe_ip' => $poeIp,
+                'router_id' => (int) $slot->router_id,
+                'queue_name' => $slot->queue_name,
+            ];
+        }
+
+        $routing = $this->resolveRoutingContext($order);
+
+        return [
+            'poe_ip' => $poeIp,
+            'router_id' => (int) $routing['router']->id,
+            'queue_name' => null,
+        ];
     }
 
     public function provisionOrder(PsbOrder $order): string
@@ -189,6 +244,11 @@ class MikrotikProvisionerService
                     ]);
                 }
             });
+
+            $this->lastProvisionContext = [
+                'router_id' => (int) $pppoeRouter->id,
+                'queue_name' => null,
+            ];
 
             return $pppoeUsername;
         } finally {
@@ -352,6 +412,11 @@ class MikrotikProvisionerService
                     'status' => 'used',
                     'psb_order_id' => $order->id,
                 ]);
+
+                $this->lastProvisionContext = [
+                    'router_id' => (int) $router->id,
+                    'queue_name' => $queueName,
+                ];
 
                 return $ip;
             } catch (\Throwable $e) {

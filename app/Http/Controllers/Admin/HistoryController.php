@@ -26,7 +26,7 @@ class HistoryController extends Controller
         $this->applyPeriodAndCommonFilters($periodBaseQuery, $filters, $periodBounds);
 
         $ordersQuery = (clone $periodBaseQuery)
-            ->with(['user', 'odp', 'paket', 'sales.ipRouter'])
+            ->with(['user', 'odp', 'paket', 'sales.ipRouter', 'billingTenant'])
             ->latest('created_at')
             ->latest('id');
 
@@ -119,7 +119,7 @@ class HistoryController extends Controller
         $periodBounds = $this->resolvePeriodBounds($filters);
 
         $query = PsbOrder::query()
-            ->with(['odp', 'paket', 'sales'])
+            ->with(['odp', 'paket', 'sales', 'billingTenant'])
             ->latest('created_at')
             ->latest('id');
 
@@ -158,6 +158,9 @@ class HistoryController extends Controller
                 'Signal ONT',
                 'Nama Teknisi',
                 'Status Sync',
+                'Billing Tenant',
+                'Status Billing',
+                'No Layanan CI3',
             ]);
 
             foreach ($query->cursor() as $order) {
@@ -182,6 +185,9 @@ class HistoryController extends Controller
                     self::sanitizeCsvCell($order->signal_ont),
                     self::sanitizeCsvCell($order->nama_teknisi),
                     strtoupper($order->status_sync),
+                    self::sanitizeCsvCell($order->billingTenant?->code ?? '-'),
+                    strtoupper((string) ($order->billing_status ?? 'skipped')),
+                    self::sanitizeCsvCell($order->billing_customer_id ?? '-'),
                 ]);
             }
 

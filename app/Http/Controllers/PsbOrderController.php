@@ -10,6 +10,7 @@ use App\Models\Paket;
 use App\Models\PsbOrder;
 use App\Models\Sale;
 use App\Models\User;
+use App\Services\BillingTenantResolver;
 use App\Services\MikrotikProvisionerService;
 use App\Services\PsbRoutingResolver;
 use App\Services\TelegramService;
@@ -67,7 +68,8 @@ class PsbOrderController extends Controller
     public function store(
         StorePsbOrderRequest $request,
         MikrotikProvisionerService $provisioner,
-        TelegramService $telegramService
+        TelegramService $telegramService,
+        BillingTenantResolver $billingResolver
     ): RedirectResponse|JsonResponse {
         $validated = $request->validated();
 
@@ -129,13 +131,17 @@ class PsbOrderController extends Controller
 
         // Save order as failed if RouterOS is unreachable so NOC still receives the Telegram alert.
         try {
-            $hasilPoeIp = $provisioner->provisionOrder($order);
+            $provisioned = $provisioner->provisionOrderWithContext($order);
 
             $order->update([
-                'hasil_poe_ip' => $hasilPoeIp,
+                'hasil_poe_ip' => $provisioned['poe_ip'],
+                'provisioned_router_id' => $provisioned['router_id'],
+                'queue_name' => $provisioned['queue_name'],
                 'status_sync' => 'success',
                 'error_log' => null,
             ]);
+
+            $billingResolver->queueOrderIfMatched($order);
         } catch (\Throwable $e) {
             Log::warning('MikroTik auto-provisioning gagal saat submit PSB.', [
                 'order_id' => $order->id,
@@ -144,6 +150,8 @@ class PsbOrderController extends Controller
 
             $order->update([
                 'hasil_poe_ip' => null,
+                'provisioned_router_id' => null,
+                'queue_name' => null,
                 'status_sync' => 'failed',
                 'error_log' => Str::limit($e->getMessage(), 1000),
             ]);

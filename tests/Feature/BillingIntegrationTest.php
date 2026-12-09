@@ -245,18 +245,20 @@ class BillingIntegrationTest extends TestCase
             app(BillingTenantResolver::class),
         );
 
-        Http::assertSent(function (HttpClientRequest $request) use ($tenant, $order): bool {
+        Http::assertSent(function (HttpClientRequest $request) use ($tenant, $order, $odp): bool {
             $timestamp = (int) $request->header('X-PSB-Timestamp')[0];
             $signature = $request->header('X-PSB-Signature')[0];
             $rawBody = $request->body();
             $expected = Ci3BillingClient::buildSignature((string) $tenant->api_secret, $timestamp, $rawBody);
 
             $decoded = json_decode($rawBody, true);
+            $expectedBillingName = 'Siti Nurhaida ('.Ci3BillingClient::formatCompactOdpTag($odp->nama_odp).')';
 
             return $request->url() === 'https://bill2-gmi.gayuh.net.id/api/psb/customers'
                 && $request->header('X-PSB-Tenant')[0] === 'bill2-gmi.gayuh.net.id'
                 && $request->header('X-PSB-Idempotency-Key')[0] === 'psb-order-'.$order->id
                 && hash_equals($expected, $signature)
+                && $decoded['customer']['name'] === $expectedBillingName
                 && $decoded['network']['mode_user'] === 'Static'
                 && $decoded['network']['user_mikrotik'] === 'KD-101190-SITI NURHAIDA'
                 && $decoded['network']['ip_address'] === '172.16.101.190'
@@ -265,6 +267,8 @@ class BillingIntegrationTest extends TestCase
                 && ! array_key_exists('foto_ktp_pelanggan', $decoded)
                 && ! array_key_exists('photos', $decoded);
         });
+
+        $this->assertSame('Siti Nurhaida', $order->nama_pelanggan);
 
         $order->refresh();
         $this->assertSame('success', $order->billing_status);
@@ -507,5 +511,26 @@ class BillingIntegrationTest extends TestCase
         $this->artisan('billing:retry-failed', ['--include-unmatched' => true])->assertExitCode(0);
         $unmatchedOrder->refresh();
         $this->assertSame('pending', $unmatchedOrder->billing_status);
+    }
+
+    public function test_billing_customer_name_appends_compact_odp_tag_without_duplicates(): void
+    {
+        $this->assertSame('TEGAR PUJIONO (GSMA1)', Ci3BillingClient::formatBillingCustomerName('TEGAR PUJIONO', 'GSMA-01'));
+        $this->assertSame('SITI NURHAIDA (GSA1)', Ci3BillingClient::formatBillingCustomerName('SITI NURHAIDA', 'GSA-01'));
+        $this->assertSame('BUDI SANTOSO (K4C)', Ci3BillingClient::formatBillingCustomerName('BUDI SANTOSO', 'K04 C'));
+        $this->assertSame('ANDI WIJAYA (J3A)', Ci3BillingClient::formatBillingCustomerName('ANDI WIJAYA', 'J03 A'));
+        $this->assertSame('RINA KUSUMA (U15B)', Ci3BillingClient::formatBillingCustomerName('RINA KUSUMA', 'U15 B'));
+        $this->assertSame('DEDI KURNIAWAN (GSMA10)', Ci3BillingClient::formatBillingCustomerName('DEDI KURNIAWAN', 'GSMA-10'));
+
+        // Keep existing tag intact when already typed by technician.
+        $this->assertSame('TEGAR PUJIONO (GSMA1)', Ci3BillingClient::formatBillingCustomerName('TEGAR PUJIONO (GSMA1)', 'GSMA-01'));
+        $this->assertSame('TEGAR PUJIONO (GSMA-01)', Ci3BillingClient::formatBillingCustomerName('TEGAR PUJIONO (GSMA-01)', 'GSMA-01'));
+        $this->assertSame('TEGAR PUJIONO', Ci3BillingClient::formatBillingCustomerName('TEGAR PUJIONO', null));
+
+        Config::set('services.billing.odp_name_format', 'raw');
+        $this->assertSame('TEGAR PUJIONO (GSMA-01)', Ci3BillingClient::formatBillingCustomerName('TEGAR PUJIONO', 'GSMA-01'));
+
+        Config::set('services.billing.append_odp_to_customer_name', false);
+        $this->assertSame('TEGAR PUJIONO', Ci3BillingClient::formatBillingCustomerName('TEGAR PUJIONO', 'GSMA-01'));
     }
 }

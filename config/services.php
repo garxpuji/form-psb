@@ -54,6 +54,8 @@ return [
         'allow_http_in_local' => filter_var(env('BILLING_ALLOW_HTTP_IN_LOCAL', true), FILTER_VALIDATE_BOOL),
         'ca_bundle' => env('BILLING_CA_BUNDLE', ''),
         'timezone' => env('BILLING_TIMEZONE', 'Asia/Jakarta'),
+        'append_odp_to_customer_name' => filter_var(env('BILLING_APPEND_ODP_NAME', true), FILTER_VALIDATE_BOOL),
+        'odp_name_format' => env('BILLING_ODP_NAME_FORMAT', 'compact'),
     ],
 
 ];

@@ -81,6 +81,55 @@ class Ci3BillingClient
         return hash_hmac('sha256', $timestamp.'.'.$rawBody, $secret);
     }
 
+    public static function formatCompactOdpTag(?string $odpName): string
+    {
+        $compact = preg_replace('/[^A-Z0-9]/', '', strtoupper(trim((string) $odpName))) ?? '';
+
+        if ($compact === '') {
+            return '';
+        }
+
+        // Strip leading zeros after letters (GSMA01 -> GSMA1) while keeping trailing zeros (GSMA10).
+        return preg_replace('/(?<=[A-Z])0+(?=[1-9])/', '', $compact) ?? $compact;
+    }
+
+    public static function formatBillingCustomerName(string $rawName, ?string $odpName): string
+    {
+        $cleanName = preg_replace('/\s+/', ' ', trim($rawName)) ?? trim($rawName);
+
+        if ($cleanName === '' || ! (bool) config('services.billing.append_odp_to_customer_name', true)) {
+            return $cleanName;
+        }
+
+        $rawOdp = trim((string) $odpName);
+        if ($rawOdp === '') {
+            return $cleanName;
+        }
+
+        $format = strtolower(trim((string) config('services.billing.odp_name_format', 'compact')));
+        $compactTag = self::formatCompactOdpTag($rawOdp);
+        $tag = $format === 'raw' ? strtoupper($rawOdp) : $compactTag;
+
+        if ($tag === '') {
+            return $cleanName;
+        }
+
+        // Avoid appending a duplicate tag when the technician already typed it in parentheses.
+        if (preg_match_all('/\(([^)]+)\)/', $cleanName, $matches) > 0) {
+            foreach ($matches[1] as $existingTag) {
+                $existingCompact = self::formatCompactOdpTag($existingTag);
+                if (
+                    strcasecmp(trim($existingTag), $rawOdp) === 0
+                    || ($compactTag !== '' && $existingCompact === $compactTag)
+                ) {
+                    return $cleanName;
+                }
+            }
+        }
+
+        return "{$cleanName} ({$tag})";
+    }
+
     /**
      * Build the minimal JSON payload sent to CI3 (without KTP or installation photos).
      *
@@ -115,7 +164,7 @@ class Ci3BillingClient
         return [
             'external_psb_id' => (int) $order->id,
             'customer' => [
-                'name' => trim((string) $order->nama_pelanggan),
+                'name' => self::formatBillingCustomerName((string) $order->nama_pelanggan, $order->odp?->nama_odp),
                 'phone' => trim((string) $order->no_tlp),
                 'address' => trim((string) $order->alamat),
                 'shareloc' => trim((string) $order->shareloc),

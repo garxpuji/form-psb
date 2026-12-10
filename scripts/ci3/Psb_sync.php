@@ -258,7 +258,7 @@ class Psb_sync extends CI_Controller
             $descriptionParts[] = 'ODP: ' . $odpName . ($odpPort > 0 ? ' P:' . $odpPort : '');
         }
         if ($macDesc !== '') {
-            $descriptionParts[] = 'MAC: ' . $macDesc;
+            $descriptionParts[] = ($modeUser === 'PPPOE' ? 'SN: ' : 'MAC: ') . $macDesc;
         }
         if ($techDesc !== '') {
             $descriptionParts[] = 'Teknisi: ' . $techDesc;

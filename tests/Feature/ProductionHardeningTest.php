@@ -147,7 +147,7 @@ class ProductionHardeningTest extends TestCase
             'odp_id' => $odp->id,
             'port' => 3,
             'paket_id' => $paket->id,
-            'mac_address' => '112233445577',
+            'mac_address' => 'ZTEGC9988776',
             'brand_router' => 'ZTE F609',
             'jarak_kabel' => '60m',
             'signal_odp' => '-17',
@@ -158,13 +158,13 @@ class ProductionHardeningTest extends TestCase
             ->post('/psb', array_merge($basePayload, $this->fakeMandatoryPhotos()))
             ->assertRedirect(route('psb.create'));
 
-        // Rapid second submission with identical user and MAC must return 409 and skip provisioning.
+        // Rapid second submission with identical user and device identifier must return 409 and skip provisioning.
         $this->actingAs($teknisi)
             ->postJson('/psb', array_merge($basePayload, $this->fakeMandatoryPhotos()))
             ->assertStatus(409)
             ->assertJson(['ok' => false]);
 
-        $this->assertSame(1, PsbOrder::where('mac_address', '11:22:33:44:55:77')->count());
+        $this->assertSame(1, PsbOrder::where('mac_address', 'ZTEGC9988776')->count());
     }
 
     public function test_billing_routing_rule_csv_import_deduplicates_on_reupload(): void

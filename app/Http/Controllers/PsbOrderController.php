@@ -80,27 +80,31 @@ class PsbOrderController extends Controller
         /** @var Odp $odp */
         $odp = Odp::findOrFail((int) $validated['odp_id']);
 
-        $normalizedMac = MikrotikProvisionerService::normalizeMacAddress((string) $validated['mac_address']);
+        $isUpgradeOdp = $odp->status_upgrade === 'upgrade';
+        $deviceIdentifier = $isUpgradeOdp
+            ? MikrotikProvisionerService::normalizeSerialNumber((string) $validated['mac_address'])
+            : MikrotikProvisionerService::normalizeMacAddress((string) $validated['mac_address']);
+        $identifierLabel = $isUpgradeOdp ? 'SN ONT' : 'MAC Address';
         $namaTeknisi = MikrotikProvisionerService::formatTechnicianName(
             $user->name,
             $validated['rekan_teknisi'] ?? null
         );
-        $tipeKoneksi = $odp->status_upgrade === 'upgrade' ? 'pppoe' : 'static_ip';
+        $tipeKoneksi = $isUpgradeOdp ? 'pppoe' : 'static_ip';
 
-        $submitLock = Cache::lock("psb-submit:{$user->id}:{$normalizedMac}", 30);
+        $submitLock = Cache::lock("psb-submit:{$user->id}:{$deviceIdentifier}", 30);
         if (! $submitLock->get()) {
-            return $this->duplicateSubmissionResponse($request, 'Order PSB dengan MAC ini sedang diproses. Tunggu beberapa detik sebelum mengirim ulang.');
+            return $this->duplicateSubmissionResponse($request, "Order PSB dengan {$identifierLabel} ini sedang diproses. Tunggu beberapa detik sebelum mengirim ulang.");
         }
 
         try {
             $recentDuplicate = PsbOrder::query()
                 ->where('user_id', $user->id)
-                ->where('mac_address', $normalizedMac)
+                ->where('mac_address', $deviceIdentifier)
                 ->where('created_at', '>=', now()->subSeconds(30))
                 ->exists();
 
             if ($recentDuplicate) {
-                return $this->duplicateSubmissionResponse($request, 'Order PSB dengan MAC Address ini baru saja dikirim dalam 30 detik terakhir.');
+                return $this->duplicateSubmissionResponse($request, "Order PSB dengan {$identifierLabel} ini baru saja dikirim dalam 30 detik terakhir.");
             }
 
             $storageDir = 'psb-photos/'.now()->format('Y-m');
@@ -121,7 +125,7 @@ class PsbOrderController extends Controller
                     'odp_id' => $odp->id,
                     'port' => (int) $validated['port'],
                     'paket_id' => (int) $validated['paket_id'],
-                    'mac_address' => $normalizedMac,
+                    'mac_address' => $deviceIdentifier,
                     'brand_router' => trim((string) $validated['brand_router']),
                     'jarak_kabel' => trim((string) $validated['jarak_kabel']),
                     'signal_odp' => trim((string) $validated['signal_odp']),

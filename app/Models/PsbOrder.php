@@ -130,6 +130,31 @@ class PsbOrder extends Model
         return 'https://www.google.com/maps/search/?api=1&query='.urlencode($raw);
     }
 
+    public function usesSerialNumber(): bool
+    {
+        if ($this->tipe_koneksi !== null && $this->tipe_koneksi !== '') {
+            return $this->tipe_koneksi === 'pppoe';
+        }
+
+        return $this->odp?->status_upgrade === 'upgrade';
+    }
+
+    public function deviceIdentifierLabel(): string
+    {
+        return $this->usesSerialNumber() ? 'SN' : 'MAC';
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function photoFields(): array
+    {
+        $fields = self::PHOTO_FIELDS;
+        $fields['foto_mac_ont'] = $this->usesSerialNumber() ? '1. Foto SN ONT' : '1. Foto MAC ONT';
+
+        return $fields;
+    }
+
     /**
      * Build the structured payload for the NOC Split Photo Verification Lightbox.
      *
@@ -138,7 +163,7 @@ class PsbOrder extends Model
     public function adminPhotoModalPayload(): array
     {
         $photos = [];
-        foreach (self::PHOTO_FIELDS as $field => $label) {
+        foreach ($this->photoFields() as $field => $label) {
             $photos[] = [
                 'field' => $field,
                 'label' => $label,
@@ -154,6 +179,9 @@ class PsbOrder extends Model
             'odp' => ($this->odp?->nama_odp ?? '-').' / Port '.$this->port,
             'paket' => $this->paket?->nama_paket ?? '-',
             'mac_address' => $this->mac_address,
+            'device_identifier_label' => $this->usesSerialNumber()
+                ? 'SN ONT & Perangkat'
+                : 'MAC Address & Perangkat ONT',
             'brand_router' => $this->brand_router,
             'jarak_kabel' => $this->jarak_kabel,
             'signal_odp' => $this->signal_odp,

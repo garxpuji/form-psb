@@ -157,7 +157,7 @@ class HistoryController extends Controller
                 'Paket',
                 'Tipe Koneksi',
                 'Hasil POE / IP',
-                'MAC Address',
+                'MAC / SN ONT',
                 'Brand Router',
                 'Jarak Kabel',
                 'Signal ODP',

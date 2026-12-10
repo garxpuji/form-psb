@@ -62,13 +62,13 @@
             <form method="GET" action="{{ route('admin.dashboard') }}" class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-3.5 shadow-sm sm:p-4">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-12">
                     <div class="sm:col-span-2 2xl:col-span-3">
-                        <label for="q" class="block text-xs font-bold uppercase text-[#06233B]">Cari Pelanggan / POE / IP / MAC / Teknisi</label>
+                        <label for="q" class="block text-xs font-bold uppercase text-[#06233B]">Cari Pelanggan / POE / IP / MAC / SN / Teknisi</label>
                         <input
                             id="q"
                             name="q"
                             type="text"
                             value="{{ $filters['q'] }}"
-                            placeholder="Ketik nama, IP, PPPoE, atau MAC..."
+                            placeholder="Ketik nama, IP, PPPoE, MAC, atau SN..."
                             class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
                     </div>
 
@@ -152,7 +152,7 @@
                                 <th scope="col" class="px-4 py-3.5">Hasil POE / IP & Pesan Error</th>
                                 <th scope="col" class="px-4 py-3.5">Pelanggan & Shareloc</th>
                                 <th scope="col" class="px-4 py-3.5">ODP & Paket</th>
-                                <th scope="col" class="px-4 py-3.5">MAC, Optik & 5 Foto</th>
+                                <th scope="col" class="px-4 py-3.5">MAC / SN, Optik & 5 Foto</th>
                                 <th scope="col" class="px-4 py-3.5">Sales & Teknisi</th>
                                 <th scope="col" class="px-4 py-3.5">Waktu Input</th>
                             </tr>
@@ -288,7 +288,9 @@
                                 </td>
 
                                 <td class="px-4 py-3.5 text-xs">
-                                    <div class="font-mono font-bold text-[#06233B]">{{ $order->mac_address }}</div>
+                                    <div class="font-mono font-bold text-[#06233B]">
+                                        <span class="text-[#2C5270]">{{ $order->deviceIdentifierLabel() }}:</span> {{ $order->mac_address }}
+                                    </div>
                                     <div class="text-[#2C5270]">{{ $order->brand_router }} &middot; Kabel: {{ $order->jarak_kabel }}</div>
                                     <div class="mt-0.5 font-mono text-[#06233B]">
                                         ODP: {{ $order->signal_odp }} | ONT: {{ $order->signal_ont }}

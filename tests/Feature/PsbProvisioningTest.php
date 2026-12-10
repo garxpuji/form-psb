@@ -63,6 +63,11 @@ class PsbProvisioningTest extends TestCase
         );
 
         $this->assertSame(
+            'ZTEGC1234567',
+            MikrotikProvisionerService::normalizeSerialNumber(' ztegc 1234567 ')
+        );
+
+        $this->assertSame(
             'andri&nopal',
             MikrotikProvisionerService::formatTechnicianName('andri', 'nopal')
         );
@@ -179,7 +184,7 @@ class PsbProvisioningTest extends TestCase
             'odp_id' => $odp->id,
             'port' => 5,
             'paket_id' => $paket->id,
-            'mac_address' => 'f814fe876d0a',
+            'mac_address' => 'ztegc1234567',
             'brand_router' => 'ZTE F609',
             'jarak_kabel' => '100m',
             'signal_odp' => '-17.1',
@@ -194,7 +199,9 @@ class PsbProvisioningTest extends TestCase
         $this->assertSame('success', $order->status_sync);
         $this->assertSame('pppoe', $order->tipe_koneksi);
         $this->assertSame('12_01_17_00768_ASTONI', $order->hasil_poe_ip);
-        $this->assertSame('F8:14:FE:87:6D:0A', $order->mac_address);
+        $this->assertSame('ZTEGC1234567', $order->mac_address);
+        $this->assertSame('SN', $order->deviceIdentifierLabel());
+        $this->assertSame('1. Foto SN ONT', $order->photoFields()['foto_mac_ont']);
         $this->assertSame('andri&nopal', $order->nama_teknisi);
         $this->assertSame('https://www.google.com/maps?q=-6.200000,106.816666', $order->shareloc);
         $this->assertSame(768, $odp->fresh()->last_seq);
@@ -209,6 +216,7 @@ class PsbProvisioningTest extends TestCase
         Http::assertSent(function ($request) use ($team1Group): bool {
             return str_contains($request->url(), '/sendMessage')
                 && $request['chat_id'] === $team1Group->chat_id
+                && str_contains($request['text'], 'SN           : ZTEGC1234567')
                 && str_contains($request['text'], 'POE/IP       : 12_01_17_00768_ASTONI')
                 && str_contains($request['text'], 'SHARELOC     : https://www.google.com/maps?q=-6.200000,106.816666')
                 && ! str_contains($request['text'], '[NON-TIM PSB]');
@@ -217,6 +225,43 @@ class PsbProvisioningTest extends TestCase
         Http::assertSent(function ($request): bool {
             return str_contains($request->url(), '/sendMediaGroup');
         });
+    }
+
+    public function test_upgraded_odp_enforces_sn_and_non_upgraded_odp_enforces_mac(): void
+    {
+        $user = User::where('username', 'andri')->firstOrFail();
+        $upgradedOdp = Odp::where('status_upgrade', 'upgrade')->firstOrFail();
+        $legacyOdp = Odp::where('status_upgrade', 'belum_upgrade')->firstOrFail();
+        $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
+
+        $basePayload = [
+            'nama_pelanggan' => 'Uji SN vs MAC',
+            'alamat' => 'Jl. Pengujian 1',
+            'shareloc' => 'https://www.google.com/maps?q=-6.2,106.8',
+            'no_tlp' => '081200009999',
+            'port' => 2,
+            'paket_id' => $paket->id,
+            'brand_router' => 'ZTE F609',
+            'jarak_kabel' => '75m',
+            'signal_odp' => '-17 dBm',
+            'signal_ont' => '-18 dBm',
+        ];
+
+        // Upgraded ODP rejects colon-formatted MAC addresses.
+        $this->actingAs($user)
+            ->post('/psb', array_merge($basePayload, $this->fakeMandatoryPhotos(), [
+                'odp_id' => $upgradedOdp->id,
+                'mac_address' => 'F8:14:FE:87:6D:0A',
+            ]))
+            ->assertSessionHasErrors('mac_address');
+
+        // Non-upgraded ODP rejects non-hex Serial Numbers.
+        $this->actingAs($user)
+            ->post('/psb', array_merge($basePayload, $this->fakeMandatoryPhotos(), [
+                'odp_id' => $legacyOdp->id,
+                'mac_address' => 'ZTEGC1234567',
+            ]))
+            ->assertSessionHasErrors('mac_address');
     }
 
     public function test_static_ip_provisioning_skips_invalid_slot_and_claims_valid_slot(): void
@@ -307,6 +352,8 @@ class PsbProvisioningTest extends TestCase
         $this->assertSame('success', $order->status_sync);
         $this->assertSame('static_ip', $order->tipe_koneksi);
         $this->assertSame('172.16.103.191', $order->hasil_poe_ip);
+        $this->assertSame('MAC', $order->deviceIdentifierLabel());
+        $this->assertSame('1. Foto MAC ONT', $order->photoFields()['foto_mac_ont']);
 
         $this->assertSame('used', $slot1->fresh()->status);
         $this->assertNull($slot1->fresh()->psb_order_id);
@@ -320,6 +367,7 @@ class PsbProvisioningTest extends TestCase
             return str_contains($request->url(), '/sendMessage')
                 && $request['chat_id'] === $allTeamGroup->chat_id
                 && str_starts_with($request['text'], "[NON-TIM PSB]\n")
+                && str_contains($request['text'], 'MAC          : AA:BB:CC:11:22:33')
                 && str_contains($request['text'], 'POE/IP       : 172.16.103.191');
         });
     }

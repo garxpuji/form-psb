@@ -157,14 +157,23 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                         },
                     },
                     onChange: (val) => {
-                        this.selectedOdpId = val;
-                        delete this.fieldErrors.odp_id;
+                        this.handleOdpChange(val);
                     },
                 });
             }
 
             if (this.macInput) {
-                this.formatMacInput();
+                this.formatDeviceIdentifierInput();
+            }
+        },
+
+        handleOdpChange(val) {
+            this.selectedOdpId = val;
+            delete this.fieldErrors.odp_id;
+            this.macError = '';
+            delete this.fieldErrors.mac_address;
+            if (this.macInput && this.currentOdp()) {
+                this.formatDeviceIdentifierInput();
             }
         },
 
@@ -182,7 +191,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                 this.selectedOdpId &&
                 this.port &&
                 this.selectedPaketId &&
-                this.macHexCount() === 12 &&
+                this.isValidDeviceIdentifier() &&
                 this.brandRouter.trim() &&
                 this.jarakKabel.trim() &&
                 this.signalOdp.trim() &&
@@ -209,11 +218,119 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             return this.odpMap[this.selectedOdpId];
         },
 
+        isUpgradeOdp() {
+            return this.currentOdp()?.status_upgrade === 'upgrade';
+        },
+
+        step2Subtitle() {
+            if (!this.currentOdp()) {
+                return 'MAC / SN & Redaman dBm';
+            }
+            return this.isUpgradeOdp() ? 'SN & Redaman dBm' : 'MAC & Redaman dBm';
+        },
+
+        deviceIdentifierLabel() {
+            if (!this.currentOdp()) {
+                return 'MAC Address / SN ONT';
+            }
+            return this.isUpgradeOdp() ? 'Serial Number (SN) ONT' : 'MAC Address ONT / Router';
+        },
+
+        deviceIdentifierPlaceholder() {
+            if (!this.currentOdp()) {
+                return 'Pilih ODP dulu (MAC untuk non-upgrade, SN untuk upgrade)';
+            }
+            return this.isUpgradeOdp()
+                ? 'Contoh: ZTEGC1234567 atau HWTC1A2B3C4D'
+                : 'F8:14:FE:87:6D:0A atau f814fe876d0a';
+        },
+
+        deviceIdentifierBadgeText() {
+            if (!this.currentOdp()) {
+                return 'PILIH ODP';
+            }
+            if (this.isUpgradeOdp()) {
+                const len = this.cleanedSn().length;
+                return len > 0 ? `${len} KARAKTER` : 'SN ONT';
+            }
+            return `${this.macHexCount()}/12 HEX`;
+        },
+
+        deviceIdentifierBadgeClass() {
+            if (!this.currentOdp()) {
+                return 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]';
+            }
+            if (this.isValidDeviceIdentifier()) {
+                return 'border-[#059669] bg-[#D1FAE5] text-[#065F46]';
+            }
+            return this.isUpgradeOdp()
+                ? 'border-[#0284C7] bg-[#E0F2FE] text-[#075985]'
+                : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]';
+        },
+
+        photo1Title() {
+            if (!this.currentOdp()) {
+                return '1. Foto MAC / SN ONT';
+            }
+            return this.isUpgradeOdp() ? '1. Foto SN ONT' : '1. Foto MAC ONT';
+        },
+
+        photo1Hint() {
+            if (!this.currentOdp()) {
+                return 'Label serial & MAC di belakang ONT';
+            }
+            return this.isUpgradeOdp()
+                ? 'Label Serial Number (SN) di belakang ONT'
+                : 'Label MAC Address di belakang ONT';
+        },
+
         macHexCount() {
             return this.macInput.replace(/[^0-9A-Fa-f]/g, '').length;
         },
 
-        formatMacInput() {
+        cleanedSn() {
+            return (this.macInput || '').trim().replace(/\s+/g, '').toUpperCase();
+        },
+
+        isValidDeviceIdentifier() {
+            if (!this.currentOdp()) {
+                return false;
+            }
+            if (this.isUpgradeOdp()) {
+                const sn = this.cleanedSn();
+                return !sn.includes(':') && /^[A-Z0-9][A-Z0-9\-_]{3,63}$/.test(sn);
+            }
+            return this.macHexCount() === 12;
+        },
+
+        formatDeviceIdentifierInput() {
+            if (!this.currentOdp()) {
+                this.macInput = this.macInput.replace(/\s+/g, '').toUpperCase().slice(0, 64);
+                this.macError = '';
+                delete this.fieldErrors.mac_address;
+                return;
+            }
+
+            if (this.isUpgradeOdp()) {
+                const compact = this.macInput.replace(/\s+/g, '').toUpperCase();
+                // Reject colon-delimited MAC pasted into an upgraded ODP form so technicians enter the ONT SN.
+                if (compact.includes(':')) {
+                    this.macInput = compact.slice(0, 64);
+                    this.macError = 'ODP upgrade menggunakan Serial Number (SN) ONT, bukan MAC Address.';
+                    return;
+                }
+
+                const cleaned = compact.replace(/[^A-Z0-9\-_]/g, '').slice(0, 64);
+                this.macInput = cleaned;
+                if (cleaned.length > 0 && !/^[A-Z0-9][A-Z0-9\-_]{3,63}$/.test(cleaned)) {
+                    this.macError = 'Serial Number (SN) ONT harus 4-64 karakter (huruf, angka, - atau _).';
+                } else {
+                    this.macError = '';
+                    delete this.fieldErrors.mac_address;
+                }
+                return;
+            }
+
             const rawHex = this.macInput.replace(/[^0-9A-Fa-f]/g, '').toUpperCase().slice(0, 12);
             const pairs = rawHex.match(/.{1,2}/g) || [];
             this.macInput = pairs.join(':');
@@ -443,7 +560,8 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             lines.push(`ODP          : ${odp ? odp.nama_odp : '-'}`);
             lines.push(`PORT         : ${this.port || '-'}`);
             lines.push(`PAKET        : ${paketName}`);
-            lines.push(`MAC          : ${this.macInput || '-'}`);
+            const deviceLabel = this.isUpgradeOdp() ? 'SN           ' : 'MAC          ';
+            lines.push(`${deviceLabel}: ${this.macInput || '-'}`);
             lines.push(`POE/IP       : ${poePreview}`);
             lines.push(`BRAND ROUTER : ${this.brandRouter || '-'}`);
             lines.push(`JARAK KABEL  : ${this.jarakKabel || '-'}`);
@@ -461,9 +579,15 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                 return;
             }
 
-            if (this.macHexCount() !== 12) {
+            if (this.currentOdp() && !this.isValidDeviceIdentifier()) {
                 event.preventDefault();
-                this.macError = 'MAC Address wajib berisi tepat 12 digit heksadesimal sebelum dikirim.';
+                if (this.isUpgradeOdp()) {
+                    this.macError = this.cleanedSn().includes(':')
+                        ? 'ODP upgrade menggunakan Serial Number (SN) ONT, bukan MAC Address.'
+                        : 'Serial Number (SN) ONT wajib diisi (4-64 karakter) sebelum dikirim.';
+                } else {
+                    this.macError = 'MAC Address wajib berisi tepat 12 digit heksadesimal sebelum dikirim.';
+                }
                 document.getElementById('mac_address')?.focus();
                 return;
             }

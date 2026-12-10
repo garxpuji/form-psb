@@ -45,6 +45,17 @@ class MikrotikProvisionerService
         return implode(':', str_split($hexOnly, 2));
     }
 
+    public static function normalizeSerialNumber(string $rawSn): string
+    {
+        $cleaned = strtoupper((string) preg_replace('/\s+/', '', trim($rawSn)));
+
+        if (preg_match('/^[A-Z0-9][A-Z0-9\-_]{3,63}$/', $cleaned) !== 1) {
+            throw new InvalidArgumentException('Serial Number (SN) ONT harus 4-64 karakter (huruf, angka, - atau _).');
+        }
+
+        return $cleaned;
+    }
+
     public static function formatTechnicianName(string $userName, ?string $rekanTeknisi = null): string
     {
         $primary = trim($userName);

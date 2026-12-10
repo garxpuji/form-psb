@@ -4,17 +4,34 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Models\Odp;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePsbOrderRequest extends FormRequest
 {
+    private ?bool $isUpgradeOdpCache = null;
+
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
         return $this->user() !== null && $this->user()->is_active;
+    }
+
+    private function isUpgradeOdp(): bool
+    {
+        if ($this->isUpgradeOdpCache !== null) {
+            return $this->isUpgradeOdpCache;
+        }
+
+        $odpId = (int) $this->input('odp_id');
+        if ($odpId <= 0) {
+            return $this->isUpgradeOdpCache = false;
+        }
+
+        return $this->isUpgradeOdpCache = Odp::whereKey($odpId)->value('status_upgrade') === 'upgrade';
     }
 
     /**
@@ -35,6 +52,7 @@ class StorePsbOrderRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isUpgradeOdp = $this->isUpgradeOdp();
         $photoRules = [
             'required',
             'image',
@@ -54,7 +72,21 @@ class StorePsbOrderRequest extends FormRequest
             'mac_address' => [
                 'required',
                 'string',
-                function (string $attribute, mixed $value, Closure $fail): void {
+                function (string $attribute, mixed $value, Closure $fail) use ($isUpgradeOdp): void {
+                    if ($isUpgradeOdp) {
+                        $cleanedSn = strtoupper((string) preg_replace('/\s+/', '', trim((string) $value)));
+                        if (str_contains($cleanedSn, ':')) {
+                            $fail('ODP upgrade menggunakan Serial Number (SN) ONT, bukan MAC Address.');
+
+                            return;
+                        }
+                        if (preg_match('/^[A-Z0-9][A-Z0-9\-_]{3,63}$/', $cleanedSn) !== 1) {
+                            $fail('Serial Number (SN) ONT harus 4-64 karakter (huruf, angka, - atau _).');
+                        }
+
+                        return;
+                    }
+
                     $hexOnly = preg_replace('/[^0-9A-Fa-f]/', '', (string) $value);
                     if (strlen((string) $hexOnly) !== 12) {
                         $fail('MAC Address harus terdiri dari tepat 12 karakter heksadesimal (0-9, A-F).');
@@ -82,6 +114,9 @@ class StorePsbOrderRequest extends FormRequest
      */
     public function messages(): array
     {
+        $isUpgradeOdp = $this->isUpgradeOdp();
+        $photoLabel = $isUpgradeOdp ? 'Foto SN ONT' : 'Foto MAC ONT';
+
         return [
             'nama_pelanggan.required' => 'Nama pelanggan wajib diisi.',
             'alamat.required' => 'Alamat pemasangan wajib diisi.',
@@ -94,16 +129,18 @@ class StorePsbOrderRequest extends FormRequest
             'port.max' => 'Nomor port maksimal 32.',
             'paket_id.required' => 'Silakan pilih paket internet.',
             'paket_id.exists' => 'Paket yang dipilih tidak valid.',
-            'mac_address.required' => 'MAC Address ONT/Router wajib diisi.',
+            'mac_address.required' => $isUpgradeOdp
+                ? 'Serial Number (SN) ONT wajib diisi.'
+                : 'MAC Address ONT/Router wajib diisi.',
             'brand_router.required' => 'Brand router/ONT wajib diisi.',
             'jarak_kabel.required' => 'Jarak kabel wajib diisi.',
             'signal_odp.required' => 'Redaman / Signal ODP wajib diisi.',
             'signal_ont.required' => 'Redaman / Signal ONT wajib diisi.',
             'sales_id.required' => 'Silakan pilih kode sales.',
             'sales_id.exists' => 'Sales yang dipilih tidak valid.',
-            'foto_mac_ont.required' => 'Foto MAC ONT wajib dilampirkan.',
-            'foto_mac_ont.image' => 'File Foto MAC ONT harus berupa gambar (JPG/PNG/WEBP).',
-            'foto_mac_ont.max' => 'Ukuran Foto MAC ONT maksimal 10 MB.',
+            'foto_mac_ont.required' => "{$photoLabel} wajib dilampirkan.",
+            'foto_mac_ont.image' => "File {$photoLabel} harus berupa gambar (JPG/PNG/WEBP).",
+            'foto_mac_ont.max' => "Ukuran {$photoLabel} maksimal 10 MB.",
             'foto_odp.required' => 'Foto ODP wajib dilampirkan.',
             'foto_odp.image' => 'File Foto ODP harus berupa gambar (JPG/PNG/WEBP).',
             'foto_odp.max' => 'Ukuran Foto ODP maksimal 10 MB.',

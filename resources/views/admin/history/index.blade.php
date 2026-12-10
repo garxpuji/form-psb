@@ -390,7 +390,7 @@ $daftarBulan = [
                                 @else
                                 <div class="font-bold text-[#991B1B]">GAGAL AUTO-CONFIG</div>
                                 @endif
-                                <div class="mt-0.5 font-mono text-xs text-[#2C5270]">MAC: {{ $order->mac_address }}</div>
+                                <div class="mt-0.5 font-mono text-xs text-[#2C5270]">{{ $order->deviceIdentifierLabel() }}: {{ $order->mac_address }}</div>
                                 <div class="mt-0.5 text-[#2C5270]">Teknisi: <span class="font-bold text-[#06233B]">{{ $order->nama_teknisi }}</span></div>
                                 @if ($order->billing_status === 'success')
                                     <div class="mt-1.5 flex flex-wrap items-center gap-1">

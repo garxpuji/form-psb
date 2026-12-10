@@ -94,7 +94,7 @@
                         Data Pembanding Verifikasi NOC
                     </div>
                     <p class="mt-0.5 text-xs text-[#2C5270]">
-                        Cocokkan foto KTP, label MAC ONT, dan port ODP langsung dengan data di bawah ini.
+                        Cocokkan foto KTP, label MAC/SN ONT, dan port ODP langsung dengan data di bawah ini.
                     </p>
 
                     <dl class="mt-3.5 space-y-2.5 text-xs">
@@ -106,7 +106,7 @@
                         </div>
 
                         <div class="rounded-xl border border-[#7FA6C9] bg-white p-3">
-                            <dt class="font-bold uppercase text-[#2C5270]">MAC Address & Perangkat ONT</dt>
+                            <dt class="font-bold uppercase text-[#2C5270]" x-text="activePhotoModal.device_identifier_label || 'MAC Address & Perangkat ONT'"></dt>
                             <dd class="mt-0.5 font-mono text-sm font-extrabold text-[#06233B]" x-text="activePhotoModal.mac_address"></dd>
                             <dd class="mt-0.5 text-[#2C5270]" x-text="activePhotoModal.brand_router + ' · Kabel: ' + activePhotoModal.jarak_kabel"></dd>
                         </div>

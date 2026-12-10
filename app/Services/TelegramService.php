@@ -88,6 +88,10 @@ class TelegramService
             ? $order->hasil_poe_ip
             : self::FAILED_POE_IP_LABEL;
 
+        $deviceLine = $order->usesSerialNumber()
+            ? "SN           : {$order->mac_address}"
+            : "MAC          : {$order->mac_address}";
+
         $lines = [
             "NAMA         : {$order->nama_pelanggan}",
             "Alamat.      : {$order->alamat}",
@@ -96,7 +100,7 @@ class TelegramService
             "ODP          : {$order->odp?->nama_odp}",
             "PORT         : {$order->port}",
             "PAKET        : {$order->paket?->nama_paket}",
-            "MAC          : {$order->mac_address}",
+            $deviceLine,
             "POE/IP       : {$poeOrIp}",
             "BRAND ROUTER : {$order->brand_router}",
             "JARAK KABEL  : {$order->jarak_kabel}",
@@ -173,7 +177,7 @@ class TelegramService
         $attachments = [];
         $index = 0;
 
-        foreach (PsbOrder::PHOTO_FIELDS as $field => $label) {
+        foreach ($order->photoFields() as $field => $label) {
             $relPath = (string) ($order->{$field} ?? '');
             if ($relPath === '') {
                 continue;

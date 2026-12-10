@@ -123,7 +123,7 @@ $psbFormConfig = [
                 <div class="min-w-0">
                     <div class="truncate font-extrabold sm:hidden">Optik</div>
                     <div class="hidden truncate font-extrabold sm:block">ODP & Optik</div>
-                    <div class="hidden truncate text-[11px] sm:block">MAC & Redaman dBm</div>
+                    <div class="hidden truncate text-[11px] sm:block" x-text="step2Subtitle()">MAC / SN & Redaman dBm</div>
                 </div>
             </div>
 
@@ -302,7 +302,7 @@ $psbFormConfig = [
                                     name="odp_id"
                                     required
                                     x-ref="odpSelect"
-                                    @change="selectedOdpId = $event.target.value"
+                                    @change="handleOdpChange($event.target.value)"
                                     placeholder="Ketik nama ODP (misal: U15 B)...">
                                     <option value="">-- Pilih ODP --</option>
                                     @foreach ($odps as $odp)
@@ -380,31 +380,32 @@ $psbFormConfig = [
                         </div>
 
                         <div>
-                            <div class="flex items-center justify-between">
+                            <div class="flex items-center justify-between gap-2">
                                 <label for="mac_address" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    MAC Address ONT / Router <span class="text-[#991B1B]">*</span>
+                                    <span x-text="deviceIdentifierLabel()">MAC Address / SN ONT</span> <span class="text-[#991B1B]">*</span>
                                 </label>
                                 <span
-                                    class="rounded border px-2 py-0.5 font-mono text-xs font-bold"
-                                    :class="macHexCount() === 12 ? 'border-[#059669] bg-[#D1FAE5] text-[#065F46]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]'"
-                                    x-text="macHexCount() + '/12 HEX'"></span>
+                                    class="shrink-0 rounded border px-2 py-0.5 font-mono text-xs font-bold"
+                                    :class="deviceIdentifierBadgeClass()"
+                                    x-text="deviceIdentifierBadgeText()">PILIH ODP</span>
                             </div>
                             <input
                                 id="mac_address"
                                 name="mac_address"
                                 type="text"
                                 x-model="macInput"
-                                @input="formatMacInput()"
-                                maxlength="17"
+                                @input="formatDeviceIdentifierInput()"
+                                :maxlength="(isUpgradeOdp() || !currentOdp()) ? 64 : 17"
                                 required
                                 autocapitalize="characters"
                                 spellcheck="false"
                                 :aria-invalid="(macError !== '' || hasFieldError('mac_address')) ? 'true' : 'false'"
-                                placeholder="F8:14:FE:87:6D:0A atau f814fe876d0a"
+                                :placeholder="deviceIdentifierPlaceholder()"
+                                placeholder="Pilih ODP dulu (MAC untuk non-upgrade, SN untuk upgrade)"
                                 class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 font-mono text-sm font-bold uppercase text-[#06233B]"
                                 :class="(macError !== '' || hasFieldError('mac_address')) ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                            <p x-show="macError !== ''" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="macError"></p>
-                            <p x-show="macError === '' && hasFieldError('mac_address')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('mac_address')"></p>
+                            <p x-show="macError !== ''" x-cloak aria-live="polite" class="mt-1 text-xs font-bold text-[#991B1B]" x-text="macError"></p>
+                            <p x-show="macError === '' && hasFieldError('mac_address')" x-cloak aria-live="polite" class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('mac_address')"></p>
                         </div>
 
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -536,7 +537,11 @@ $psbFormConfig = [
                             <div>
                                 <div class="flex items-start justify-between gap-1.5">
                                     <label for="{{ $item['field'] }}" class="text-xs font-extrabold uppercase text-[#06233B]">
+                                        @if ($item['field'] === 'foto_mac_ont')
+                                        <span x-text="photo1Title()">1. Foto MAC / SN ONT</span> <span class="text-[#991B1B]">*</span>
+                                        @else
                                         {{ $item['title'] }} <span class="text-[#991B1B]">*</span>
+                                        @endif
                                     </label>
                                     <span
                                         x-show="photoMeta['{{ $item['field'] }}']"
@@ -545,7 +550,11 @@ $psbFormConfig = [
                                         x-text="photoMeta['{{ $item['field'] }}']">
                                     </span>
                                 </div>
+                                @if ($item['field'] === 'foto_mac_ont')
+                                <p class="mt-0.5 text-xs font-medium text-[#2C5270]" x-text="photo1Hint()">{{ $item['hint'] }}</p>
+                                @else
                                 <p class="mt-0.5 text-xs font-medium text-[#2C5270]">{{ $item['hint'] }}</p>
+                                @endif
 
                                 <template x-if="photoPreviews['{{ $item['field'] }}']">
                                     <div class="mt-2.5 overflow-hidden rounded-lg border border-[#4A7396] bg-white">
@@ -763,7 +772,7 @@ $psbFormConfig = [
                     <dd class="font-bold text-[#06233B]">{{ $psbResult['paket_nama'] }} / {{ $psbResult['sales_kode'] }}</dd>
                 </div>
                 <div class="flex justify-between py-2">
-                    <dt class="font-semibold text-[#2C5270]">MAC Address</dt>
+                    <dt class="font-semibold text-[#2C5270]">{{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'SN ONT' : 'MAC Address' }}</dt>
                     <dd class="font-mono font-bold text-[#06233B]">{{ $psbResult['mac_address'] }}</dd>
                 </div>
                 <div class="flex justify-between py-2">

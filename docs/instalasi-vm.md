@@ -102,6 +102,11 @@ Sesuaikan nilai di `.env` dan tambahkan `SESSION_SECURE_COOKIE`. Isi kata sandi 
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://psb.example.com
+APP_TIMEZONE=Asia/Jakarta
+# Isi IP proxy/Cloudflare jika memakai reverse proxy di depan Nginx (kosongkan jika langsung)
+TRUSTED_PROXIES=
+LOG_STACK=daily
+LOG_DAILY_DAYS=14
 LOG_LEVEL=warning
 
 DB_CONNECTION=mariadb
@@ -111,11 +116,15 @@ DB_DATABASE=form_psb
 DB_USERNAME=form_psb
 DB_PASSWORD=GANTI_PASSWORD_DB
 
+SESSION_LIFETIME=480
 SESSION_SECURE_COOKIE=true
 FILESYSTEM_DISK=local
+QUEUE_CONNECTION=database
+DB_QUEUE_RETRY_AFTER=240
 
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_WEBHOOK_SECRET=
+TELEGRAM_SYNC_TIMEOUT=5
 PPPOE_DEFAULT_PASSWORD=GANTI_PASSWORD_PPPOE
 ```
 
@@ -181,6 +190,7 @@ PHP_VERSION=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
 sudo tee "/etc/php/${PHP_VERSION}/fpm/conf.d/99-form-psb.ini" >/dev/null <<'INI'
 upload_max_filesize = 12M
 post_max_size = 64M
+memory_limit = 256M
 INI
 sudo systemctl restart "php${PHP_VERSION}-fpm"
 ls -l /run/php/*.sock
@@ -262,9 +272,36 @@ unset bot_token webhook_secret
 
 Setelah Telegram mengembalikan `ok: true`, kirim `/cekid` di grup yang Anda kelola untuk memperoleh ID chat dan ID topik jika tersedia. [Telegram `setWebhook`](https://core.telegram.org/bots/api#setwebhook)
 
-## 7. Aktifkan sinkronisasi terjadwal
+## 7. Aktifkan worker queue (`systemd`) dan sinkronisasi terjadwal
 
-Setelah tes manual berhasil, pasang satu entri cron. Laravel memeriksa jadwal setiap menit. Aplikasi menjadwalkan sinkronisasi slot tiap 15 menit. [Penjadwal Laravel](https://laravel.com/docs/13.x/scheduling) · [Jadwal proyek](../routes/console.php)
+Aplikasi menjalankan pengiriman album 5 foto Telegram, sinkronisasi pelanggan baru ke 50 tenant billing CI3, dan sinkronisasi slot IP manual melalui antrean database (`QUEUE_CONNECTION=database`). Pasang unit `systemd` berikut agar worker selalu aktif dan otomatis dimulai ulang jika berhenti.
+
+```bash
+sudo tee /etc/systemd/system/form-psb-worker.service >/dev/null <<'SERVICE'
+[Unit]
+Description=Form PSB Laravel Queue Worker
+After=network.target mariadb.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/form-psb
+ExecStart=/usr/bin/php /var/www/form-psb/artisan queue:work database --sleep=3 --tries=5 --timeout=200 --max-time=3600
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now form-psb-worker
+sudo systemctl status form-psb-worker --no-pager
+```
+
+Pasang juga satu entri cron untuk penjadwal Laravel (`mikrotik:sync-slots` tiap 15 menit dan pemeriksaan `failed_jobs` tiap jam). [Penjadwal Laravel](https://laravel.com/docs/13.x/scheduling) · [Jadwal proyek](../routes/console.php)
 
 ```bash
 cd /var/www/form-psb
@@ -277,6 +314,10 @@ CRON
 sudo chmod 644 /etc/cron.d/form-psb
 sudo systemctl enable --now cron
 ```
+
+### Cadangan harian MariaDB dan foto privat
+
+Jadwalkan backup harian (misalnya pukul 02:30 WIB lewat cron `root`) ke penyimpanan terpisah untuk database `form_psb`, direktori `storage/app/private`, dan file `.env` (karena `APP_KEY` diperlukan untuk mendekripsi sandi router serta secret tenant billing).
 
 ## Pembaruan dan pemecahan masalah
 
@@ -295,6 +336,7 @@ test -s public/build/manifest.json
 sudo -u www-data php artisan migrate --force
 sudo -u www-data php artisan config:cache
 sudo -u www-data php artisan view:clear
+sudo -u www-data php artisan queue:restart
 sudo systemctl reload "php${PHP_VERSION}-fpm"
 sudo -u www-data php artisan up
 curl -fsS https://psb.example.com/up
@@ -304,7 +346,8 @@ curl -fsS https://psb.example.com/up
 | --- | --- |
 | `502 Bad Gateway` | Cocokkan `fastcgi_pass` dengan socket di `/run/php/`. Periksa status unit PHP-FPM dengan `systemctl`. |
 | `Vite manifest not found` | Jalankan `npm ci --include=dev` dan `npm run build`. Pastikan `public/build/manifest.json` terbentuk di checkout yang dipakai Nginx. |
-| HTTP `413` atau foto gagal diunggah | Periksa `client_max_body_size`, `post_max_size`, dan ukuran setiap file. Restart PHP-FPM setelah mengubah INI dan uji Nginx dengan `sudo nginx -t` sebelum reload. |
+| HTTP `413` atau foto gagal diunggah | Periksa `client_max_body_size`, `post_max_size`, `memory_limit`, dan batas dimensi foto (`4096x4096`). Restart PHP-FPM setelah mengubah INI dan uji Nginx dengan `sudo nginx -t` sebelum reload. |
+| Status billing tertahan di `BILLING ANTRE` atau foto Telegram tidak terkirim | Periksa unit worker `sudo systemctl status form-psb-worker` dan jalankan `sudo -u www-data php artisan queue:failed`. |
 | Laravel gagal menulis log atau sesi | Periksa ACL `storage` dan `bootstrap/cache`. Cek koneksi database dan status tabel dengan `sudo -u www-data php artisan migrate:status`. |
 | Router gagal sinkron | Periksa hasil **Tes Koneksi** serta port dan izin API. Jalankan sync per router, lalu lihat `storage/logs/laravel.log`. |
 | Bot gagal terhubung | Periksa `TELEGRAM_BOT_TOKEN`, jalankan `sudo -u www-data php artisan config:cache`, lalu ulangi **Tes Koneksi Bot**. |

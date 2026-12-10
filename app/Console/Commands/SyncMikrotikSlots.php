@@ -32,6 +32,7 @@ class SyncMikrotikSlots extends Command
 
         if ($routers->isEmpty()) {
             $this->warn('Tidak ada router distribusi (is_pppoe_server = false) yang ditemukan.');
+
             return self::SUCCESS;
         }
 

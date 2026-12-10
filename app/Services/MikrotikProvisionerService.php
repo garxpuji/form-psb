@@ -27,13 +27,13 @@ class MikrotikProvisionerService
 
     public function __construct(
         private readonly ?PsbRoutingResolver $routingResolver = null,
-    ) {
-    }
+    ) {}
 
     private function resolver(): PsbRoutingResolver
     {
         return $this->routingResolver ?? new PsbRoutingResolver;
     }
+
     public static function normalizeMacAddress(string $rawMac): string
     {
         $hexOnly = strtoupper((string) preg_replace('/[^0-9A-Fa-f]/', '', $rawMac));

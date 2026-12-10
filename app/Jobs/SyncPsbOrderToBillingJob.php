@@ -33,8 +33,7 @@ class SyncPsbOrderToBillingJob implements ShouldQueue
 
     public function __construct(
         public readonly int $orderId,
-    ) {
-    }
+    ) {}
 
     public function handle(Ci3BillingClient $client, BillingTenantResolver $resolver): void
     {

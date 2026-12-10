@@ -11,6 +11,7 @@ use App\Models\BillingTenant;
 use App\Models\Router;
 use App\Models\Sale;
 use App\Services\BillingTenantResolver;
+use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class BillingRoutingRuleController extends Controller
             $rulesQuery->where('billing_tenant_id', (int) $tenantFilter);
         }
 
-        $rules = $rulesQuery->get();
+        $rules = $rulesQuery->paginate(25)->withQueryString();
         $tenants = BillingTenant::query()->orderBy('code')->get();
         $salesList = Sale::query()->orderBy('kode_sales_ip')->get();
         $routers = Router::query()->orderByDesc('is_pppoe_server')->orderBy('nama_router')->get();
@@ -134,6 +135,7 @@ class BillingRoutingRuleController extends Controller
         $routersAll = Router::query()->get();
 
         $created = 0;
+        $updated = 0;
         $errors = [];
 
         try {
@@ -175,6 +177,7 @@ class BillingRoutingRuleController extends Controller
                 $tenant = $tenantsByCode->get($tenantCode);
                 if ($tenant === null) {
                     $errors[] = "Baris {$rowNum}: tenant '{$tenantCode}' tidak ditemukan.";
+
                     continue;
                 }
 
@@ -190,6 +193,7 @@ class BillingRoutingRuleController extends Controller
                         || strtoupper($s->nama_sales) === $salesCode);
                     if ($matchedSale === null) {
                         $errors[] = "Baris {$rowNum}: sales '{$salesCode}' tidak ditemukan.";
+
                         continue;
                     }
                     $salesId = $matchedSale->id;
@@ -202,6 +206,7 @@ class BillingRoutingRuleController extends Controller
                         || strcasecmp($r->ip_host, $routerName) === 0);
                     if ($matchedRouter === null) {
                         $errors[] = "Baris {$rowNum}: router '{$routerName}' tidak ditemukan.";
+
                         continue;
                     }
                     $routerId = $matchedRouter->id;
@@ -217,6 +222,7 @@ class BillingRoutingRuleController extends Controller
                     BillingRoutingRule::ODP_STATUS_BELUM_UPGRADE,
                 ], true)) {
                     $errors[] = "Baris {$rowNum}: odp_status '{$odpStatus}' harus any, upgrade, atau belum_upgrade.";
+
                     continue;
                 }
 
@@ -226,18 +232,48 @@ class BillingRoutingRuleController extends Controller
                 $isActive = ! in_array($isActiveRaw, ['0', 'false', 'no', 'nonaktif'], true);
                 $notes = $get('notes');
 
-                BillingRoutingRule::create([
-                    'billing_tenant_id' => $tenant->id,
-                    'sales_id' => $salesId,
-                    'match_tanpa_sales' => $matchTanpaSales,
-                    'router_id' => $routerId,
-                    'odp_status' => $odpStatus,
-                    'odp_prefix' => $odpPrefix !== '' ? $odpPrefix : null,
-                    'priority' => $priority,
-                    'is_active' => $isActive,
-                    'notes' => $notes !== '' ? $notes : null,
-                ]);
-                $created++;
+                $existing = BillingRoutingRule::query()
+                    ->where('billing_tenant_id', $tenant->id)
+                    ->where('match_tanpa_sales', $matchTanpaSales)
+                    ->where('odp_status', $odpStatus)
+                    ->when(
+                        $salesId === null,
+                        static fn ($q) => $q->whereNull('sales_id'),
+                        static fn ($q) => $q->where('sales_id', $salesId)
+                    )
+                    ->when(
+                        $routerId === null,
+                        static fn ($q) => $q->whereNull('router_id'),
+                        static fn ($q) => $q->where('router_id', $routerId)
+                    )
+                    ->when(
+                        $odpPrefix === '',
+                        static fn ($q) => $q->whereNull('odp_prefix'),
+                        static fn ($q) => $q->where('odp_prefix', $odpPrefix)
+                    )
+                    ->first();
+
+                if ($existing !== null) {
+                    $existing->update([
+                        'priority' => $priority,
+                        'is_active' => $isActive,
+                        'notes' => $notes !== '' ? $notes : $existing->notes,
+                    ]);
+                    $updated++;
+                } else {
+                    BillingRoutingRule::create([
+                        'billing_tenant_id' => $tenant->id,
+                        'sales_id' => $salesId,
+                        'match_tanpa_sales' => $matchTanpaSales,
+                        'router_id' => $routerId,
+                        'odp_status' => $odpStatus,
+                        'odp_prefix' => $odpPrefix !== '' ? $odpPrefix : null,
+                        'priority' => $priority,
+                        'is_active' => $isActive,
+                        'notes' => $notes !== '' ? $notes : null,
+                    ]);
+                    $created++;
+                }
             }
 
             DB::commit();
@@ -249,7 +285,13 @@ class BillingRoutingRuleController extends Controller
             fclose($handle);
         }
 
-        $summary = "Import CSV selesai: {$created} rule routing ditambahkan.";
+        AuditLogger::record('billing_rule.imported_csv', [
+            'created' => $created,
+            'updated' => $updated,
+            'skipped' => count($errors),
+        ], $request);
+
+        $summary = "Import CSV selesai: {$created} rule ditambahkan, {$updated} diperbarui.";
         if ($errors !== []) {
             $summary .= ' '.count($errors).' baris dilewati ('.implode(' | ', array_slice($errors, 0, 3)).').';
 

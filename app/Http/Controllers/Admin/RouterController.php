@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\RouterRequest;
 use App\Models\Router;
 use App\Services\MikrotikProvisionerService;
 use App\Services\PsbRoutingResolver;
+use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -80,6 +81,13 @@ class RouterController extends Controller
             Router::create($validated);
         });
 
+        AuditLogger::record('router.created', [
+            'nama_router' => $validated['nama_router'],
+            'ip_host' => $validated['ip_host'],
+            'api_port' => $validated['api_port'],
+            'is_pppoe_server' => $validated['is_pppoe_server'],
+        ], $request);
+
         return redirect()
             ->route('admin.routers.index')
             ->with('success', "Router {$validated['nama_router']} berhasil ditambahkan.");
@@ -107,6 +115,12 @@ class RouterController extends Controller
             $router->update($validated);
         });
 
+        AuditLogger::record('router.updated', [
+            'router_id' => $router->id,
+            'nama_router' => $router->nama_router,
+            'ip_host' => $router->ip_host,
+        ], $request);
+
         return redirect()
             ->route('admin.routers.index')
             ->with('success', "Router {$router->nama_router} berhasil diperbarui.");
@@ -125,7 +139,13 @@ class RouterController extends Controller
         }
 
         $nama = $router->nama_router;
+        $routerId = $router->id;
         $router->delete();
+
+        AuditLogger::record('router.deleted', [
+            'router_id' => $routerId,
+            'nama_router' => $nama,
+        ]);
 
         return redirect()
             ->route('admin.routers.index')

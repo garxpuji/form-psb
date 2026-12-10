@@ -198,7 +198,7 @@
         <div class="space-y-4 xl:col-span-8">
             <form method="GET" action="{{ route('admin.billing-rules.index') }}" class="flex flex-col gap-2.5 rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-3.5 shadow-sm sm:flex-row">
                 <select name="billing_tenant_id" class="block min-h-[44px] flex-1 rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                    <option value="">Tampilkan Semua Tenant ({{ $rules->count() }} rule)</option>
+                    <option value="">Tampilkan Semua Tenant ({{ $rules->total() }} rule)</option>
                     @foreach ($tenants as $tenant)
                         <option value="{{ $tenant->id }}" @selected($tenantFilter === (string) $tenant->id)>{{ $tenant->code }} - {{ $tenant->name }}</option>
                     @endforeach
@@ -309,6 +309,12 @@
                         </tbody>
                     </table>
                 </div>
+
+                @if ($rules->hasPages())
+                    <div class="border-t border-[#7FA6C9] bg-[#EDF5FC] px-4 py-3">
+                        {{ $rules->links() }}
+                    </div>
+                @endif
             </div>
         </div>
     </div>

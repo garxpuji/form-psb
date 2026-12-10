@@ -20,13 +20,13 @@ class SyncMikrotikSlotsJob implements ShouldQueue
 
     public function __construct(
         public readonly ?int $routerId = null,
-    ) {
-    }
+    ) {}
 
     public function handle(): int
     {
         $lockKey = 'mikrotik-sync-slots-'.($this->routerId ?? 'all');
-        $lock = Cache::lock($lockKey, 120);
+        // Keep lock TTL above the 180s job timeout so overlapping workers cannot start mid-sync.
+        $lock = Cache::lock($lockKey, 210);
 
         if (! $lock->get()) {
             Log::info('SyncMikrotikSlotsJob dilewati karena sinkronisasi sebelumnya masih berjalan.', [

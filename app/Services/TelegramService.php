@@ -143,7 +143,7 @@ class TelegramService
                 orderId: $order->id,
                 chatId: (string) $group->chat_id,
                 threadId: $group->thread_id,
-            );
+            )->afterCommit();
 
             return $sentText;
         } catch (\Throwable $e) {
@@ -156,8 +156,12 @@ class TelegramService
         }
     }
 
-    public function sendOrderPhotosAlbum(PsbOrder $order, string|int $chatId, ?int $threadId = null): bool
-    {
+    public function sendOrderPhotosAlbum(
+        PsbOrder $order,
+        string|int $chatId,
+        ?int $threadId = null,
+        bool $throwOnTransientFailure = false
+    ): bool {
         $botToken = trim((string) config('services.telegram.bot_token', ''));
         if ($botToken === '') {
             return false;
@@ -221,14 +225,33 @@ class TelegramService
             $payload['message_thread_id'] = (string) $threadId;
         }
 
-        $response = $request->post($url, $payload);
+        try {
+            $response = $request->connectTimeout(min($timeout, 5))->post($url, $payload);
+        } catch (ConnectionException $e) {
+            $safeError = $this->redactBotToken($e->getMessage());
+            Log::warning('TelegramService: Koneksi gagal saat mengirim album foto PSB ke Telegram.', [
+                'order_id' => $order->id,
+                'error' => $safeError,
+            ]);
+
+            if ($throwOnTransientFailure) {
+                throw new RuntimeException('Koneksi Telegram gagal saat mengirim album foto: '.$safeError, previous: $e);
+            }
+
+            return false;
+        }
 
         if (! $response->successful()) {
+            $status = $response->status();
             Log::warning('TelegramService: Gagal mengirim album foto PSB ke Telegram.', [
                 'order_id' => $order->id,
-                'status' => $response->status(),
+                'status' => $status,
                 'body' => $this->redactBotToken($response->body()),
             ]);
+
+            if ($throwOnTransientFailure && ($status === 429 || $status >= 500)) {
+                throw new RuntimeException("Telegram sendMediaGroup mengembalikan HTTP {$status}.");
+            }
 
             return false;
         }
@@ -254,7 +277,7 @@ class TelegramService
             return false;
         }
 
-        $timeout = (int) config('services.telegram.timeout', 15);
+        $timeout = (int) config('services.telegram.sync_timeout', 5);
         $url = "https://api.telegram.org/bot{$botToken}/sendMessage";
 
         $payload = [
@@ -274,7 +297,10 @@ class TelegramService
             $payload['parse_mode'] = $parseMode;
         }
 
-        $response = Http::timeout($timeout)->post($url, $payload);
+        $response = Http::connectTimeout(min($timeout, 3))
+            ->timeout($timeout)
+            ->withoutRedirecting()
+            ->post($url, $payload);
 
         if (! $response->successful()) {
             Log::error('TelegramService: API Telegram mengembalikan status error.', [

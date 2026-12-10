@@ -41,6 +41,7 @@ return [
         'bot_token' => env('TELEGRAM_BOT_TOKEN', ''),
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET', ''),
         'timeout' => (int) env('TELEGRAM_API_TIMEOUT', 15),
+        'sync_timeout' => (int) env('TELEGRAM_SYNC_TIMEOUT', 5),
     ],
 
     'mikrotik' => [

@@ -69,7 +69,7 @@ Atau jalankan masing-masing proses secara terpisah:
 
 ```bash
 php artisan serve
-php artisan queue:work --tries=3
+php artisan queue:work --tries=5 --timeout=200
 php artisan schedule:work
 ```
 
@@ -94,8 +94,14 @@ php artisan mikrotik:sync-slots
 # Sinkronisasi untuk satu router tertentu
 php artisan mikrotik:sync-slots --router_id=2
 
+# Periksa koneksi & autentikasi HMAC semua tenant billing CI3
+php artisan billing:health-check
+
+# Antre ulang sinkronisasi billing yang gagal atau baru punya rule
+php artisan billing:retry-failed --include-unmatched
+
 # Jalankan seluruh automated test
 php artisan test
 ```
 
-Catatan produksi: pastikan cron menjalankan `php artisan schedule:run` setiap menit agar sinkronisasi slot berjalan otomatis setiap 15 menit, dan aktifkan worker `php artisan queue:work --tries=3` agar pengiriman album foto Telegram serta sinkronisasi slot manual berjalan di background.
+Catatan produksi: pastikan cron menjalankan `php artisan schedule:run` setiap menit, aktifkan unit `systemd` untuk `php artisan queue:work --tries=5 --timeout=200` agar sinkronisasi billing CI3, album foto Telegram, dan sync slot berjalan di background, serta jalankan `php artisan queue:restart` setiap kali deploy pembaruan kode.

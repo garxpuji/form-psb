@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserRequest;
 use App\Models\TelegramGroup;
 use App\Models\User;
+use App\Support\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -43,6 +44,11 @@ class UserController extends Controller
     public function store(UserRequest $request): RedirectResponse
     {
         $user = User::create($request->validated());
+        AuditLogger::record('user.created', [
+            'target_user_id' => $user->id,
+            'target_username' => $user->username,
+            'target_role' => $user->role,
+        ], $request);
 
         return redirect()
             ->route('admin.users.index')
@@ -70,6 +76,12 @@ class UserController extends Controller
         }
 
         $user->update($validated);
+        AuditLogger::record('user.updated', [
+            'target_user_id' => $user->id,
+            'target_username' => $user->username,
+            'target_role' => $user->role,
+            'target_is_active' => $user->is_active,
+        ], $request);
 
         return redirect()
             ->route('admin.users.index')
@@ -93,7 +105,14 @@ class UserController extends Controller
         }
 
         $nama = $user->name;
+        $targetId = $user->id;
+        $targetUsername = $user->username;
         $user->delete();
+
+        AuditLogger::record('user.deleted', [
+            'target_user_id' => $targetId,
+            'target_username' => $targetUsername,
+        ], $request);
 
         return redirect()
             ->route('admin.users.index')

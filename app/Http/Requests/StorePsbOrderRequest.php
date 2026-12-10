@@ -40,7 +40,7 @@ class StorePsbOrderRequest extends FormRequest
             'image',
             'mimes:jpg,jpeg,png,webp',
             'max:10240',
-            'dimensions:max_width=8000,max_height=8000',
+            'dimensions:max_width=4096,max_height=4096',
         ];
 
         return [

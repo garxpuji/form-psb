@@ -63,6 +63,7 @@ class BillingRetryFailed extends Command
                     'billing_status' => PsbOrder::BILLING_STATUS_UNMATCHED,
                 ]);
                 $unmatched++;
+
                 continue;
             }
 

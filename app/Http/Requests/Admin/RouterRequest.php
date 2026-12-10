@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\SsrfHostValidator;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -45,24 +46,9 @@ class RouterRequest extends FormRequest
                 'string',
                 'max:100',
                 function (string $attribute, mixed $value, Closure $fail): void {
-                    $host = strtolower(trim((string) $value));
-
-                    if (in_array($host, ['localhost', '0.0.0.0', '::1', '[::1]'], true)) {
-                        $fail('Host router tidak boleh mengarah ke alamat loopback atau lokal server.');
-
-                        return;
-                    }
-
-                    if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-                        if (str_starts_with($host, '127.') || str_starts_with($host, '169.254.')) {
-                            $fail('Alamat IP loopback (127.0.0.0/8) atau link-local metadata (169.254.0.0/16) tidak diizinkan.');
-                        }
-
-                        return;
-                    }
-
-                    if (preg_match('/^(?=.{1,100}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i', $host) !== 1) {
-                        $fail('Masukkan alamat IPv4/IPv6 atau nama domain (FQDN) router yang valid.');
+                    $error = SsrfHostValidator::validateHost((string) $value, 'router');
+                    if ($error !== null) {
+                        $fail($error);
                     }
                 },
             ],

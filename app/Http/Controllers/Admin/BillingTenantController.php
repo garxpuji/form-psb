@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BillingTenantRequest;
 use App\Models\BillingTenant;
 use App\Services\Ci3BillingClient;
+use App\Support\AuditLogger;
 use App\Support\SqlLikeHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,6 +69,12 @@ class BillingTenantController extends Controller
         $validated = $request->validated();
         $tenant = BillingTenant::create($validated);
 
+        AuditLogger::record('billing_tenant.created', [
+            'tenant_id' => $tenant->id,
+            'tenant_code' => $tenant->code,
+            'base_url' => $tenant->base_url,
+        ], $request);
+
         return redirect()
             ->route('admin.billing-tenants.index')
             ->with('success', "Tenant billing {$tenant->code} berhasil ditambahkan.");
@@ -76,12 +83,20 @@ class BillingTenantController extends Controller
     public function update(BillingTenantRequest $request, BillingTenant $billingTenant): RedirectResponse
     {
         $validated = $request->validated();
+        $secretRotated = ! empty($validated['api_secret']);
 
-        if (empty($validated['api_secret'])) {
+        if (! $secretRotated) {
             unset($validated['api_secret']);
         }
 
         $billingTenant->update($validated);
+
+        AuditLogger::record('billing_tenant.updated', [
+            'tenant_id' => $billingTenant->id,
+            'tenant_code' => $billingTenant->code,
+            'secret_rotated' => $secretRotated,
+            'is_active' => $billingTenant->is_active,
+        ], $request);
 
         return redirect()
             ->route('admin.billing-tenants.index')
@@ -98,7 +113,13 @@ class BillingTenantController extends Controller
         }
 
         $code = $billingTenant->code;
+        $tenantId = $billingTenant->id;
         $billingTenant->delete();
+
+        AuditLogger::record('billing_tenant.deleted', [
+            'tenant_id' => $tenantId,
+            'tenant_code' => $code,
+        ]);
 
         return redirect()
             ->route('admin.billing-tenants.index')
@@ -191,17 +212,20 @@ class BillingTenantController extends Controller
 
                 if ($code === '' || preg_match('/^[a-z0-9._-]+$/', $code) !== 1) {
                     $errors[] = "Baris {$rowNum}: kode tenant tidak valid.";
+
                     continue;
                 }
 
                 if ($name === '') {
                     $errors[] = "Baris {$rowNum} ({$code}): nama tenant kosong.";
+
                     continue;
                 }
 
                 $urlError = Ci3BillingClient::validateTenantUrl($baseUrl);
                 if ($urlError !== null) {
                     $errors[] = "Baris {$rowNum} ({$code}): {$urlError}";
+
                     continue;
                 }
 
@@ -210,6 +234,7 @@ class BillingTenantController extends Controller
                 if ($existing === null) {
                     if (strlen($secret) < 16) {
                         $errors[] = "Baris {$rowNum} ({$code}): api_secret wajib diisi minimal 16 karakter untuk tenant baru.";
+
                         continue;
                     }
 
@@ -237,6 +262,7 @@ class BillingTenantController extends Controller
                     if ($secret !== '') {
                         if (strlen($secret) < 16) {
                             $errors[] = "Baris {$rowNum} ({$code}): api_secret baru kurang dari 16 karakter.";
+
                             continue;
                         }
                         $updatePayload['api_secret'] = $secret;
@@ -255,6 +281,12 @@ class BillingTenantController extends Controller
         } finally {
             fclose($handle);
         }
+
+        AuditLogger::record('billing_tenant.imported_csv', [
+            'created' => $created,
+            'updated' => $updated,
+            'skipped' => count($errors),
+        ], $request);
 
         $summary = "Import CSV selesai: {$created} tenant ditambahkan, {$updated} diperbarui.";
         if ($errors !== []) {

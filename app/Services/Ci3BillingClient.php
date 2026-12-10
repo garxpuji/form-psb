@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\BillingTenant;
 use App\Models\PsbOrder;
+use App\Support\SsrfHostValidator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -47,30 +48,7 @@ class Ci3BillingClient
             return 'Host domain tenant billing tidak ditemukan pada URL.';
         }
 
-        $unbracketedHost = trim($host, '[]');
-
-        if (in_array($unbracketedHost, ['localhost', '0.0.0.0', '::1', '::'], true)) {
-            return 'Host tenant billing tidak boleh mengarah ke alamat loopback atau lokal server.';
-        }
-
-        if (filter_var($unbracketedHost, FILTER_VALIDATE_IP) !== false) {
-            if (
-                str_starts_with($unbracketedHost, '127.')
-                || str_starts_with($unbracketedHost, '169.254.')
-                || str_starts_with($unbracketedHost, '0.')
-                || str_starts_with($unbracketedHost, 'fe80:')
-            ) {
-                return 'Alamat IP loopback (127.0.0.0/8) atau link-local metadata (169.254.0.0/16) tidak diizinkan.';
-            }
-
-            return null;
-        }
-
-        if (preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i', $unbracketedHost) !== 1) {
-            return 'Masukkan domain (FQDN) atau alamat IP tenant billing yang valid.';
-        }
-
-        return null;
+        return SsrfHostValidator::validateHost($host, 'tenant billing');
     }
 
     /**

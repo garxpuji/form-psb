@@ -29,8 +29,7 @@ class SendTelegramOrderPhotosJob implements ShouldQueue
         public readonly int $orderId,
         public readonly string $chatId,
         public readonly ?int $threadId = null,
-    ) {
-    }
+    ) {}
 
     public function handle(TelegramService $telegramService): void
     {
@@ -44,6 +43,7 @@ class SendTelegramOrderPhotosJob implements ShouldQueue
             order: $order,
             chatId: $this->chatId,
             threadId: $this->threadId,
+            throwOnTransientFailure: true,
         );
     }
 }

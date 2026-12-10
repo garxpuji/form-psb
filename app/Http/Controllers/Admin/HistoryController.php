@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PsbOrder;
 use App\Models\Sale;
+use App\Support\AuditLogger;
 use App\Support\SqlLikeHelper;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -125,6 +126,11 @@ class HistoryController extends Controller
 
         $this->applyPeriodAndCommonFilters($query, $filters, $periodBounds);
         $this->applySalesFilter($query, $filters['filter_sales']);
+
+        AuditLogger::record('psb_orders.exported_csv', [
+            'periode' => $filters['periode'],
+            'filter_sales' => $filters['filter_sales'],
+        ], $request);
 
         $filename = 'rekap-psb-'.now()->format('Ymd-His').'.csv';
 

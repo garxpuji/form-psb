@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StorePsbOrderRequest;
+use App\Jobs\SyncPsbOrderToGoogleSheetJob;
 use App\Models\Odp;
 use App\Models\Paket;
 use App\Models\PsbOrder;
@@ -163,6 +164,7 @@ class PsbOrderController extends Controller
                 ]);
 
                 $billingResolver->queueOrderIfMatched($order);
+                SyncPsbOrderToGoogleSheetJob::queueOrderIfEnabled($order);
             } catch (\Throwable $e) {
                 Log::warning('MikroTik auto-provisioning gagal saat submit PSB.', [
                     'order_id' => $order->id,

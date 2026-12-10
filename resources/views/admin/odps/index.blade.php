@@ -3,10 +3,36 @@
 @section('content')
 <div class="space-y-4 sm:space-y-5" x-data="{ editingOdp: null, confirmingToggleOdp: null }">
     <div class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5">
-        <h1 class="text-[clamp(1.125rem,2vw,1.35rem)] font-extrabold text-[#06233B]">Master Data ODP & Mode Koneksi</h1>
-        <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
-            Atur daftar ODP lapangan. Saat tim lapangan selesai memigrasikan jalur ke PPPoE, tekan tombol ubah status pada baris ODP agar kiriman PSB berikutnya langsung membuat PPPoE Secret.
-        </p>
+        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-[clamp(1.125rem,2vw,1.35rem)] font-extrabold text-[#06233B]">Master Data ODP & Mode Koneksi</h1>
+                    @if ($googleSheetsEnabled)
+                    @php
+                    $extraTabs = array_values(array_filter([$googleSheetsAllTab, $googleSheetsRekapTab]));
+                    @endphp
+                    <span class="rounded-md border border-[#059669] bg-[#D1FAE5] px-2 py-0.5 font-mono text-xs font-bold text-[#065F46]">
+                        Google Sheets Aktif{{ $extraTabs !== [] ? ' (+ '.implode(', ', $extraTabs).')' : '' }}
+                    </span>
+                    @else
+                    <span class="rounded-md border border-[#7FA6C9] bg-[#EDF5FC] px-2 py-0.5 font-mono text-xs font-bold text-[#2C5270]">
+                        Google Sheets Nonaktif
+                    </span>
+                    @endif
+                </div>
+                <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
+                    Atur daftar ODP lapangan dan pemetaan tab Google Sheet per prefix ODP. Saat jalur ODP dimigrasikan ke PPPoE, ubah status pada baris ODP agar PSB berikutnya langsung membuat PPPoE Secret.
+                </p>
+            </div>
+            <form method="POST" action="{{ route('admin.odps.test-gsheet') }}" class="shrink-0">
+                @csrf
+                <button
+                    type="submit"
+                    class="inline-flex min-h-[44px] items-center justify-center rounded-xl border-[1.5px] border-[#005F99] bg-[#EDF5FC] px-3.5 py-2 text-xs font-bold text-[#06233B] hover:bg-[#005F99] hover:text-white active:bg-[#043A5E]">
+                    Test Koneksi Google Sheet
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-12 xl:items-start">
@@ -58,6 +84,26 @@
                         class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
                 </div>
 
+                <div>
+                    <label for="google_sheet_tab_name" class="block text-xs font-bold uppercase text-[#06233B]">Tab Google Sheet (Opsional)</label>
+                    <input
+                        id="google_sheet_tab_name"
+                        name="google_sheet_tab_name"
+                        type="text"
+                        placeholder="Kosongkan = otomatis per prefix (mis. ODP U)"
+                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                </div>
+
+                <div>
+                    <label for="google_spreadsheet_id" class="block text-xs font-bold uppercase text-[#06233B]">Spreadsheet ID Override (Opsional)</label>
+                    <input
+                        id="google_spreadsheet_id"
+                        name="google_spreadsheet_id"
+                        type="text"
+                        placeholder="Kosongkan = pakai GOOGLE_SHEETS_SPREADSHEET_ID"
+                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-xs font-bold text-[#06233B]">
+                </div>
+
                 <button
                     type="submit"
                     class="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#005F99] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#054A78] active:bg-[#043A5E]">
@@ -82,7 +128,12 @@
                     <tbody class="divide-y divide-[#7FA6C9] bg-white">
                         @forelse ($odps as $odp)
                         <tr class="hover:bg-[#EDF5FC]/70">
-                            <td class="px-4 py-3 font-extrabold text-[#06233B]">{{ $odp->nama_odp }}</td>
+                            <td class="px-4 py-3">
+                                <div class="font-extrabold text-[#06233B]">{{ $odp->nama_odp }}</div>
+                                <div class="mt-0.5 font-mono text-[11px] text-[#2C5270]">
+                                    Sheet: {{ $googleSheetsClient->resolveTargetTabName($odp) }}
+                                </div>
+                            </td>
                             <td class="px-4 py-3 font-mono font-bold text-[#005F99]">{{ $odp->kode_odp }}</td>
                             <td class="px-4 py-3">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -239,6 +290,26 @@
                             min="0"
                             x-model="editingOdp.last_seq"
                             class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
+                    </div>
+                    <div>
+                        <label for="edit_google_sheet_tab_name" class="block text-xs font-bold uppercase text-[#06233B]">Tab Google Sheet (Opsional)</label>
+                        <input
+                            id="edit_google_sheet_tab_name"
+                            type="text"
+                            name="google_sheet_tab_name"
+                            x-model="editingOdp.google_sheet_tab_name"
+                            placeholder="Kosongkan = otomatis per prefix"
+                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                    </div>
+                    <div>
+                        <label for="edit_google_spreadsheet_id" class="block text-xs font-bold uppercase text-[#06233B]">Spreadsheet ID Override (Opsional)</label>
+                        <input
+                            id="edit_google_spreadsheet_id"
+                            type="text"
+                            name="google_spreadsheet_id"
+                            x-model="editingOdp.google_spreadsheet_id"
+                            placeholder="Kosongkan = pakai .env"
+                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-xs font-bold text-[#06233B]">
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button

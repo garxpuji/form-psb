@@ -59,4 +59,15 @@ return [
         'odp_name_format' => env('BILLING_ODP_NAME_FORMAT', 'compact'),
     ],
 
+    'google_sheets' => [
+        'enabled' => filter_var(env('GOOGLE_SHEETS_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'spreadsheet_id' => trim((string) env('GOOGLE_SHEETS_SPREADSHEET_ID', '')),
+        'credentials_path' => (string) env('GOOGLE_SHEETS_CREDENTIALS_PATH', 'storage/app/private/google-service-account.json'),
+        'tab_strategy' => (string) env('GOOGLE_SHEETS_TAB_STRATEGY', 'prefix'),
+        'all_tab' => trim((string) env('GOOGLE_SHEETS_ALL_TAB', 'ALL_PSB')),
+        'rekap_tab' => trim((string) env('GOOGLE_SHEETS_REKAP_TAB', 'REKAP_SALES')),
+        'timeout' => (int) env('GOOGLE_SHEETS_TIMEOUT', 15),
+        'timezone' => (string) env('GOOGLE_SHEETS_TIMEZONE', 'Asia/Jakarta'),
+    ],
+
 ];

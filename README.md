@@ -100,8 +100,13 @@ php artisan billing:health-check
 # Antre ulang sinkronisasi billing yang gagal atau baru punya rule
 php artisan billing:retry-failed --include-unmatched
 
+# Uji koneksi Google Sheets Service Account, buat tab rekap, & retry order yang gagal sinkron
+php artisan gsheets:test
+php artisan gsheets:setup-rekap
+php artisan gsheets:retry-failed
+
 # Jalankan seluruh automated test
 php artisan test
 ```
 
-Catatan produksi: pastikan cron menjalankan `php artisan schedule:run` setiap menit, aktifkan unit `systemd` untuk `php artisan queue:work --tries=5 --timeout=200` agar sinkronisasi billing CI3, album foto Telegram, dan sync slot berjalan di background, serta jalankan `php artisan queue:restart` setiap kali deploy pembaruan kode.
+Catatan produksi: pastikan cron menjalankan `php artisan schedule:run` setiap menit, aktifkan unit `systemd` untuk `php artisan queue:work --tries=5 --timeout=200` agar sinkronisasi billing CI3, Google Sheets, album foto Telegram, dan sync slot berjalan di background, serta jalankan `php artisan queue:restart` setiap kali deploy pembaruan kode. Panduan setup Google Sheets tersedia di `docs/google-sheets-setup.md`.

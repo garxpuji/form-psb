@@ -100,6 +100,22 @@
                         </select>
                     </div>
 
+                    @if (config('services.google_sheets.enabled'))
+                    <div class="2xl:col-span-2">
+                        <label for="gsheet_status" class="block text-xs font-bold uppercase text-[#06233B]">Status Sheet</label>
+                        <select
+                            id="gsheet_status"
+                            name="gsheet_status"
+                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                            <option value="">Semua Sheet</option>
+                            <option value="success" @selected(($filters['gsheet_status'] ?? '')==='success')>Sheet OK</option>
+                            <option value="pending" @selected(($filters['gsheet_status'] ?? '')==='pending')>Sheet Antre</option>
+                            <option value="failed" @selected(($filters['gsheet_status'] ?? '')==='failed')>Sheet Gagal</option>
+                            <option value="skipped" @selected(($filters['gsheet_status'] ?? '')==='skipped')>Skipped</option>
+                        </select>
+                    </div>
+                    @endif
+
                     <div class="2xl:col-span-1">
                         <label for="tipe_koneksi" class="block text-xs font-bold uppercase text-[#06233B]">Tipe</label>
                         <select
@@ -221,6 +237,38 @@
                                                 </button>
                                             </form>
                                         @endif
+
+                                        @if (config('services.google_sheets.enabled') || in_array($order->gsheet_status, ['success', 'pending', 'failed'], true))
+                                            <div class="space-y-1 border-t border-[#7FA6C9]/60 pt-1.5">
+                                                @if ($order->gsheet_status === 'success')
+                                                    <span class="inline-flex items-center rounded-md border border-[#059669] bg-[#D1FAE5] px-2 py-0.5 font-mono text-[11px] font-bold text-[#065F46]">
+                                                        SHEET OK
+                                                    </span>
+                                                    @if ($order->gsheet_tab_name)
+                                                        <div class="font-mono text-[10px] text-[#2C5270]">Tab: {{ $order->gsheet_tab_name }}</div>
+                                                    @endif
+                                                @elseif ($order->gsheet_status === 'pending')
+                                                    <span class="inline-flex items-center rounded-md border border-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 font-mono text-[11px] font-bold text-[#075985]">
+                                                        SHEET ANTRE
+                                                    </span>
+                                                @elseif ($order->gsheet_status === 'failed')
+                                                    <span class="inline-flex items-center rounded-md border border-[#DC2626] bg-[#FEE2E2] px-2 py-0.5 font-mono text-[11px] font-bold text-[#991B1B]">
+                                                        SHEET GAGAL
+                                                    </span>
+                                                @endif
+
+                                                @if (config('services.google_sheets.enabled') && $order->gsheet_status !== 'success')
+                                                    <form method="POST" action="{{ route('admin.orders.retry-gsheet', $order) }}" class="pt-0.5">
+                                                        @csrf
+                                                        <button
+                                                            type="submit"
+                                                            class="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-[#005F99] bg-[#EDF5FC] px-2.5 py-1.5 text-[11px] font-bold text-[#005F99] hover:bg-[#005F99] hover:text-white">
+                                                            Retry Sheet
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        @endif
                                     </div>
                                     @endif
                                 </td>
@@ -257,6 +305,12 @@
                                     @if ($order->billing_error_log)
                                     <div class="mt-1.5 max-w-xs rounded-lg border border-[#D97706] bg-[#FEF3C7] p-2 font-mono text-xs text-[#78350F]">
                                         Billing: {{ $order->billing_error_log }}
+                                    </div>
+                                    @endif
+
+                                    @if ($order->gsheet_error_log)
+                                    <div class="mt-1.5 max-w-xs rounded-lg border border-[#DC2626] bg-[#FEE2E2] p-2 font-mono text-xs text-[#991B1B]">
+                                        Sheet: {{ $order->gsheet_error_log }}
                                     </div>
                                     @endif
                                 </td>

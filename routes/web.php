@@ -54,6 +54,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                 ->name('orders.retry');
             Route::post('/orders/{order}/retry-billing', [DashboardController::class, 'retryBilling'])
                 ->name('orders.retry-billing');
+            Route::post('/orders/{order}/retry-gsheet', [DashboardController::class, 'retryGoogleSheet'])
+                ->name('orders.retry-gsheet');
             Route::post('/slots/sync', [DashboardController::class, 'syncSlots'])
                 ->name('slots.sync');
 
@@ -66,6 +68,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                     ->name('telegram-groups.test-connection');
                 Route::post('/billing-tenants/{billing_tenant}/test-connection', [BillingTenantController::class, 'testConnection'])
                     ->name('billing-tenants.test-connection');
+                Route::post('/odps/test-gsheet', [OdpController::class, 'testGoogleSheets'])
+                    ->name('odps.test-gsheet');
             });
 
             Route::post('/billing-tenants/import', [BillingTenantController::class, 'importCsv'])

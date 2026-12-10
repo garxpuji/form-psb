@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncMikrotikSlotsJob;
 use App\Jobs\SyncPsbOrderToBillingJob;
+use App\Jobs\SyncPsbOrderToGoogleSheetJob;
 use App\Models\PsbOrder;
 use App\Models\Router;
 use App\Models\Sale;
@@ -31,6 +32,7 @@ class DashboardController extends Controller
     {
         $statusFilter = trim((string) $request->query('status_sync', ''));
         $billingFilter = trim((string) $request->query('billing_status', ''));
+        $gsheetFilter = trim((string) $request->query('gsheet_status', ''));
         $koneksiFilter = trim((string) $request->query('tipe_koneksi', ''));
         $salesFilter = trim((string) $request->query('sales_id', ''));
         $search = trim((string) $request->query('q', ''));
@@ -51,6 +53,15 @@ class DashboardController extends Controller
             PsbOrder::BILLING_STATUS_SKIPPED,
         ], true)) {
             $ordersQuery->where('billing_status', $billingFilter);
+        }
+
+        if (in_array($gsheetFilter, [
+            PsbOrder::GSHEET_STATUS_SUCCESS,
+            PsbOrder::GSHEET_STATUS_PENDING,
+            PsbOrder::GSHEET_STATUS_FAILED,
+            PsbOrder::GSHEET_STATUS_SKIPPED,
+        ], true)) {
+            $ordersQuery->where('gsheet_status', $gsheetFilter);
         }
 
         if (in_array($koneksiFilter, ['pppoe', 'static_ip'], true)) {
@@ -107,6 +118,7 @@ class DashboardController extends Controller
             'filters' => [
                 'status_sync' => $statusFilter,
                 'billing_status' => $billingFilter,
+                'gsheet_status' => $gsheetFilter,
                 'tipe_koneksi' => $koneksiFilter,
                 'sales_id' => $salesFilter,
                 'q' => $search,
@@ -168,6 +180,7 @@ class DashboardController extends Controller
                 ]);
 
                 $billingResolver->queueOrderIfMatched($order);
+                SyncPsbOrderToGoogleSheetJob::queueOrderIfEnabled($order);
 
                 $telegramService->sendPsbReport($order->fresh(), $order->user);
 
@@ -243,6 +256,40 @@ class DashboardController extends Controller
         return back()->with(
             'success',
             "Sinkronisasi billing untuk {$order->nama_pelanggan} telah dijadwalkan ke tenant {$matchedRule->tenant->name}."
+        );
+    }
+
+    /**
+     * Queue Google Sheets sync retry for a provisioned PSB order.
+     */
+    public function retryGoogleSheet(PsbOrder $order): RedirectResponse
+    {
+        if (! (bool) config('services.google_sheets.enabled', false)) {
+            return back()->with(
+                'error',
+                'Integrasi Google Sheets belum diaktifkan (GOOGLE_SHEETS_ENABLED=false).'
+            );
+        }
+
+        if ($order->status_sync !== 'success') {
+            return back()->with(
+                'error',
+                "Order PSB {$order->nama_pelanggan} belum sukses provisioning MikroTik sehingga belum dapat dikirim ke Google Sheets."
+            );
+        }
+
+        if ($order->gsheet_status === PsbOrder::GSHEET_STATUS_SUCCESS) {
+            return back()->with(
+                'error',
+                "Order PSB {$order->nama_pelanggan} sudah tersinkron ke tab {$order->gsheet_tab_name}."
+            );
+        }
+
+        SyncPsbOrderToGoogleSheetJob::queueOrderIfEnabled($order);
+
+        return back()->with(
+            'success',
+            "Sinkronisasi Google Sheets untuk {$order->nama_pelanggan} telah dijadwalkan."
         );
     }
 

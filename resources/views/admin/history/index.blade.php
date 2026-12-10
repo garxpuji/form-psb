@@ -410,6 +410,22 @@ $daftarBulan = [
                                         </form>
                                     </div>
                                 @endif
+
+                                @if ($order->gsheet_status === 'success')
+                                    <div class="mt-1 flex flex-wrap items-center gap-1">
+                                        <span class="rounded border border-[#059669] bg-[#D1FAE5] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#065F46]">SHEET: {{ $order->gsheet_tab_name ?: 'OK' }}</span>
+                                    </div>
+                                @elseif (config('services.google_sheets.enabled') && $order->status_sync === 'success' && in_array($order->gsheet_status, ['failed', 'pending', 'skipped', null], true))
+                                    <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                        <span class="rounded border border-[#D97706] bg-[#FEF3C7] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#78350F]">SHEET: {{ strtoupper((string) ($order->gsheet_status ?? 'BELUM')) }}</span>
+                                        <form method="POST" action="{{ route('admin.orders.retry-gsheet', $order) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="inline-flex min-h-[44px] items-center rounded-lg border border-[#005F99] bg-white px-2.5 py-1 text-[11px] font-bold text-[#005F99] hover:bg-[#005F99] hover:text-white">
+                                                Retry Sheet
+                                            </button>
+                                        </form>
+                                    </div>
+                                @endif
                             </td>
 
                             <td class="px-4 py-3.5 text-xs">

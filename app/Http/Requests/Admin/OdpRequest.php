@@ -38,6 +38,18 @@ class OdpRequest extends FormRequest
             'kode_odp' => ['required', 'string', 'max:20'],
             'status_upgrade' => ['required', Rule::in(['upgrade', 'belum_upgrade'])],
             'last_seq' => ['nullable', 'integer', 'min:0'],
+            'google_spreadsheet_id' => ['nullable', 'string', 'max:128', 'regex:/^[A-Za-z0-9\-_]+$/'],
+            'google_sheet_tab_name' => ['nullable', 'string', 'max:100'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'google_spreadsheet_id.regex' => 'Spreadsheet ID hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
         ];
     }
 }

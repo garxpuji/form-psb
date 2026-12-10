@@ -22,6 +22,8 @@ class Odp extends Model
         'kode_odp',
         'status_upgrade',
         'last_seq',
+        'google_spreadsheet_id',
+        'google_sheet_tab_name',
     ];
 
     /**

@@ -23,6 +23,14 @@ class PsbOrder extends Model
 
     public const BILLING_STATUS_FAILED = 'failed';
 
+    public const GSHEET_STATUS_SKIPPED = 'skipped';
+
+    public const GSHEET_STATUS_PENDING = 'pending';
+
+    public const GSHEET_STATUS_SUCCESS = 'success';
+
+    public const GSHEET_STATUS_FAILED = 'failed';
+
     /**
      * Mandatory installation photo fields and human-readable labels.
      *
@@ -86,6 +94,11 @@ class PsbOrder extends Model
         'billing_customer_id',
         'billing_synced_at',
         'billing_error_log',
+        'gsheet_status',
+        'gsheet_tab_name',
+        'gsheet_row_range',
+        'gsheet_synced_at',
+        'gsheet_error_log',
     ];
 
     /**
@@ -104,6 +117,7 @@ class PsbOrder extends Model
             'provisioned_router_id' => 'integer',
             'billing_tenant_id' => 'integer',
             'billing_synced_at' => 'datetime',
+            'gsheet_synced_at' => 'datetime',
         ];
     }
 

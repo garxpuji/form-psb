@@ -33,3 +33,11 @@ __pycache__/
 *.pyc
 /storage/app/private/google-service-account.json
 *.service-account.json
+
+# Dokumentasi internal, makalah, presentasi & workspace PPT Master
+*.docx
+*.pptx
+*.pdf
+~$*
+/projects
+

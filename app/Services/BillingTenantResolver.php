@@ -30,7 +30,7 @@ class BillingTenantResolver
             salesId: $order->sales_id,
             routerId: $routerId,
             odpStatus: $odpStatus,
-            odpName: $order->odp?->nama_odp,
+            odpName: $order->odp_label ?: $order->odp?->nama_odp,
             odpCode: $order->odp?->kode_odp,
         );
     }

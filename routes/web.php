@@ -40,6 +40,9 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::post('/psb/scan-ktp', [PsbOrderController::class, 'scanKtp'])
         ->middleware('throttle:20,1')
         ->name('psb.scan-ktp');
+    Route::post('/psb/scan-ont', [PsbOrderController::class, 'scanOnt'])
+        ->middleware('throttle:20,1')
+        ->name('psb.scan-ont');
     Route::post('/psb', [PsbOrderController::class, 'store'])
         ->middleware('throttle:psb-submit')
         ->name('psb.store');

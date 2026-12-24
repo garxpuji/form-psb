@@ -173,15 +173,13 @@ class DatabaseSeeder extends Seeder
         }
 
         $odpsData = [
-            ['nama_odp' => 'U15 B', 'kode_odp' => '12', 'status_upgrade' => 'upgrade',       'last_seq' => 767],
-            ['nama_odp' => 'U15 A', 'kode_odp' => '12', 'status_upgrade' => 'upgrade',       'last_seq' => 120],
-            ['nama_odp' => 'P11 B', 'kode_odp' => '11', 'status_upgrade' => 'upgrade',       'last_seq' => 45],
-            ['nama_odp' => 'K04 C', 'kode_odp' => '04', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
-            ['nama_odp' => 'K08 A', 'kode_odp' => '08', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
-            ['nama_odp' => 'J03 A', 'kode_odp' => '03', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
-            ['nama_odp' => 'GSA-01', 'kode_odp' => '91', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
-            ['nama_odp' => 'GSB-01', 'kode_odp' => '92', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
-            ['nama_odp' => 'GSMA-01', 'kode_odp' => '93', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
+            ['nama_odp' => 'U',    'kode_odp' => '12', 'status_upgrade' => 'upgrade',       'last_seq' => 767],
+            ['nama_odp' => 'P',    'kode_odp' => '11', 'status_upgrade' => 'upgrade',       'last_seq' => 45],
+            ['nama_odp' => 'K',    'kode_odp' => '04', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
+            ['nama_odp' => 'J',    'kode_odp' => '03', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
+            ['nama_odp' => 'GSA',  'kode_odp' => '91', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
+            ['nama_odp' => 'GSB',  'kode_odp' => '92', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
+            ['nama_odp' => 'GSMA', 'kode_odp' => '93', 'status_upgrade' => 'belum_upgrade', 'last_seq' => 0],
         ];
 
         foreach ($odpsData as $o) {

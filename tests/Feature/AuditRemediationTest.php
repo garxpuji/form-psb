@@ -43,7 +43,7 @@ class AuditRemediationTest extends TestCase
     public function test_sync_mikrotik_slots_clears_stale_order_link_and_prunes_deleted_slots(): void
     {
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'K04 C')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'K')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $router = Router::where('nama_router', 'RO_POS1')->firstOrFail();
 
@@ -145,7 +145,7 @@ class AuditRemediationTest extends TestCase
         Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true], 200)]);
 
         $teknisi = User::where('username', 'andri')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $sale = Sale::where('kode_sales_ip', 'KD')->firstOrFail();
 
@@ -161,6 +161,7 @@ class AuditRemediationTest extends TestCase
             'shareloc' => 'https://www.google.com/maps?q=-6.2,106.8',
             'no_tlp' => '08123456789',
             'odp_id' => $odp->id,
+            'odp_detail' => '15B',
             'port' => 2,
             'paket_id' => $paket->id,
             'mac_address' => 'AABBCCDDEEFF',
@@ -187,7 +188,7 @@ class AuditRemediationTest extends TestCase
     public function test_csp_header_blocks_unsafe_inline_scripts_and_like_wildcards_are_escaped(): void
     {
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
 
         PsbOrder::create([

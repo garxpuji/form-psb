@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from ktp_parser import extract_ktp_name
+from ont_parser import extract_ont_identifiers
 
 
 def _box(x1: float, y1: float, x2: float, y2: float, text: str, score: float = 0.96):
@@ -63,6 +64,64 @@ class KtpParserTest(unittest.TestCase):
         nama, score = extract_ktp_name(ocr)
         self.assertIsNone(nama)
         self.assertEqual(score, 0.0)
+
+    def test_does_not_merge_tight_ttl_line_even_when_ttl_label_garbled(self) -> None:
+        ocr = [
+            _box(106, 539, 180, 572, "NIK", 1.0),
+            _box(250, 539, 607, 574, ":3173060105700002", 0.996),
+            _box(108, 586, 176, 613, "Nama", 1.0),
+            _box(294, 588, 389, 612, "DIMYATI", 1.0),
+            _box(295, 608, 550, 633, "TEGAL ALUR, 01-05-1970", 0.979),
+            _box(111, 608, 281, 634, "Jrm ahir", 0.602),
+            _box(110, 632, 249, 656, "Jenis kelamin", 0.987),
+            _box(296, 631, 403, 655, "LAKI-LAKI", 0.996),
+        ]
+        nama, score = extract_ktp_name(ocr)
+        self.assertEqual(nama, "DIMYATI")
+        self.assertAlmostEqual(score, 1.0)
+
+
+class OntParserTest(unittest.TestCase):
+    def test_extracts_zte_mac_and_gpon_sn(self) -> None:
+        ocr = [
+            _box(20, 20, 220, 42, "ZTE ZXHN F609"),
+            _box(20, 60, 120, 82, "PON SN:"),
+            _box(130, 60, 320, 82, "ZTEGC1234567", 0.97),
+            _box(20, 100, 110, 122, "MAC:"),
+            _box(125, 100, 330, 122, "F8:14:FE:87:6D:0A", 0.95),
+        ]
+        mac, sn, score = extract_ont_identifiers(ocr)
+        self.assertEqual(mac, "F8:14:FE:87:6D:0A")
+        self.assertEqual(sn, "ZTEGC1234567")
+        self.assertGreaterEqual(score, 0.95)
+
+    def test_extracts_huawei_inline_labels_and_ocr_zero_fix(self) -> None:
+        ocr = [
+            _box(20, 40, 340, 65, "GPON SN: 485754431A2B3C4D", 0.96),
+            _box(20, 80, 340, 105, "WLAN MAC: A4-B1-C2-D3-E4-FO", 0.92),
+        ]
+        mac, sn, _ = extract_ont_identifiers(ocr)
+        self.assertEqual(mac, "A4:B1:C2:D3:E4:F0")
+        self.assertEqual(sn, "485754431A2B3C4D")
+
+    def test_extracts_vendor_sn_without_label(self) -> None:
+        ocr = [
+            _box(20, 40, 280, 65, "HWTC99AA11BB", 0.94),
+        ]
+        mac, sn, _ = extract_ont_identifiers(ocr)
+        self.assertIsNone(mac)
+        self.assertEqual(sn, "HWTC99AA11BB")
+
+    def test_extracts_inline_colon_sn_and_mac_with_numpy_boxes(self) -> None:
+        import numpy as np
+
+        ocr = [
+            (np.array([[20, 40], [260, 40], [260, 65], [20, 65]], dtype=np.float32), "SN:ZXIC01717E20", 0.99),
+            (np.array([[20, 90], [280, 90], [280, 115], [20, 115]], dtype=np.float32), "MAC:00-13-8F-02-E7-17", 0.98),
+        ]
+        mac, sn, _ = extract_ont_identifiers(ocr)
+        self.assertEqual(mac, "00:13:8F:02:E7:17")
+        self.assertEqual(sn, "ZXIC01717E20")
 
 
 if __name__ == "__main__":

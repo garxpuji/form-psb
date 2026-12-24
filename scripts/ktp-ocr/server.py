@@ -27,6 +27,7 @@ except ImportError:
     from rapidocr_onnxruntime import RapidOCR  # type: ignore[no-redef]
 
 from ktp_parser import extract_ktp_name
+from ont_parser import extract_ont_identifiers
 
 logging.basicConfig(
     level=os.environ.get("KTP_OCR_LOG_LEVEL", "INFO").upper(),
@@ -99,6 +100,34 @@ def scan_ktp_name_from_bytes(image_bytes: bytes) -> tuple[str | None, float]:
     return None, 0.0
 
 
+def scan_ont_from_bytes(image_bytes: bytes) -> tuple[str | None, str | None, float]:
+    img = prepare_image(image_bytes)
+    engine = get_ocr_engine()
+
+    best_mac: str | None = None
+    best_sn: str | None = None
+    best_conf = 0.0
+
+    for angle in (0, 270, 90):
+        candidate_img = img if angle == 0 else img.rotate(angle, expand=True)
+        arr = np.array(candidate_img)
+        with _ocr_lock:
+            raw_output = engine(arr)
+
+        mac, sn, confidence = extract_ont_identifiers(_coerce_rapidocr_rows(raw_output))
+        if mac and not best_mac:
+            best_mac = mac
+            best_conf = max(best_conf, confidence)
+        if sn and not best_sn:
+            best_sn = sn
+            best_conf = max(best_conf, confidence)
+
+        if best_mac and best_sn:
+            break
+
+    return best_mac, best_sn, round(best_conf, 4)
+
+
 class KtpOcrHandler(BaseHTTPRequestHandler):
     server_version = "KtpOcrLocal/1.0"
 
@@ -120,7 +149,8 @@ class KtpOcrHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "message": "Not found"})
 
     def do_POST(self) -> None:
-        if self.path.rstrip("/") != "/scan-ktp":
+        endpoint = self.path.rstrip("/")
+        if endpoint not in ("/scan-ktp", "/scan-ont"):
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "message": "Not found"})
             return
 
@@ -142,6 +172,47 @@ class KtpOcrHandler(BaseHTTPRequestHandler):
             return
 
         raw_body = self.rfile.read(content_length)
+
+        if endpoint == "/scan-ont":
+            try:
+                mac, sn, confidence = scan_ont_from_bytes(raw_body)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("ONT OCR failed: %s", exc.__class__.__name__)
+                self._send_json(
+                    HTTPStatus.UNPROCESSABLE_ENTITY,
+                    {
+                        "ok": False,
+                        "mac": None,
+                        "sn": None,
+                        "confidence": 0.0,
+                        "message": "Gagal memproses foto stiker ONT.",
+                    },
+                )
+                return
+
+            if not mac and not sn:
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": False,
+                        "mac": None,
+                        "sn": None,
+                        "confidence": 0.0,
+                        "message": "MAC / SN ONT tidak terbaca dari foto stiker.",
+                    },
+                )
+                return
+
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "mac": mac,
+                    "sn": sn,
+                    "confidence": confidence,
+                },
+            )
+            return
 
         try:
             nama, confidence = scan_ktp_name_from_bytes(raw_body)

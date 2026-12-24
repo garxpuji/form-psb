@@ -39,7 +39,7 @@ class SecurityAndUxHardeningTest extends TestCase
 
         $teknisi = User::where('username', 'andri')->firstOrFail();
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
 
         $mockProvisioner = Mockery::mock(MikrotikProvisionerService::class)->makePartial();
@@ -52,6 +52,7 @@ class SecurityAndUxHardeningTest extends TestCase
             'shareloc' => 'https://www.google.com/maps?q=-6.2,106.8',
             'no_tlp' => '081234567890',
             'odp_id' => $odp->id,
+            'odp_detail' => '15B',
             'port' => 4,
             'paket_id' => $paket->id,
             'mac_address' => 'AABBCCDDEEFF',
@@ -213,7 +214,7 @@ class SecurityAndUxHardeningTest extends TestCase
     public function test_idempotent_retry_guard_safe_shareloc_and_security_headers(): void
     {
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $sale = Sale::where('kode_sales_ip', 'PN')->firstOrFail();
 

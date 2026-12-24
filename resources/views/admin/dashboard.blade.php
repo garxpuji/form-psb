@@ -334,7 +334,7 @@
 
                                 <td class="px-4 py-3.5 text-xs">
                                     <div class="font-bold text-[#06233B]">
-                                        ODP: {{ $order->odp?->nama_odp ?? '-' }} (Port {{ $order->port }})
+                                        ODP: {{ $order->displayOdpName() }} (Port {{ $order->port }})
                                     </div>
                                     <div class="mt-1 font-medium text-[#2C5270]">
                                         Paket: <span class="font-bold text-[#005F99]">{{ $order->paket?->nama_paket ?? '-' }}</span>

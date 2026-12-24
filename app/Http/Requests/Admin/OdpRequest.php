@@ -19,6 +19,19 @@ class OdpRequest extends FormRequest
     }
 
     /**
+     * Normalize ODP group/prefix name to trimmed uppercase (e.g. "u" -> "U", "aa" -> "AA").
+     */
+    protected function prepareForValidation(): void
+    {
+        $namaOdp = $this->input('nama_odp');
+        if (is_string($namaOdp)) {
+            $this->merge([
+                'nama_odp' => strtoupper(trim((string) preg_replace('/\s+/', ' ', $namaOdp))),
+            ]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, mixed>

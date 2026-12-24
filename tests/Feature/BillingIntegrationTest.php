@@ -209,6 +209,7 @@ class BillingIntegrationTest extends TestCase
             'shareloc' => 'https://www.google.com/maps?q=-6.175392,106.827153',
             'no_tlp' => '081234567890',
             'odp_id' => $odp->id,
+            'odp_detail' => '04C',
             'port' => 4,
             'paket_id' => $paket->id,
             'mac_address' => 'aabbccddeeff',
@@ -245,14 +246,14 @@ class BillingIntegrationTest extends TestCase
             app(BillingTenantResolver::class),
         );
 
-        Http::assertSent(function (HttpClientRequest $request) use ($tenant, $order, $odp): bool {
+        Http::assertSent(function (HttpClientRequest $request) use ($tenant, $order): bool {
             $timestamp = (int) $request->header('X-PSB-Timestamp')[0];
             $signature = $request->header('X-PSB-Signature')[0];
             $rawBody = $request->body();
             $expected = Ci3BillingClient::buildSignature((string) $tenant->api_secret, $timestamp, $rawBody);
 
             $decoded = json_decode($rawBody, true);
-            $expectedBillingName = 'Siti Nurhaida ('.Ci3BillingClient::formatCompactOdpTag($odp->nama_odp).')';
+            $expectedBillingName = 'Siti Nurhaida ('.Ci3BillingClient::formatCompactOdpTag($order->displayOdpName()).')';
 
             return $request->url() === 'https://bill2-gmi.gayuh.net.id/api/psb/customers'
                 && $request->header('X-PSB-Tenant')[0] === 'bill2-gmi.gayuh.net.id'

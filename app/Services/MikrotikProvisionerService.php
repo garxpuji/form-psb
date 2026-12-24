@@ -233,7 +233,7 @@ class MikrotikProvisionerService
 
             $pppoeUsername = "{$odp->kode_odp}_01_{$kodeSalesPppoe}_{$paddedSeq}_{$cleanCustomerName}";
             $defaultPassword = (string) config('services.mikrotik.pppoe_default_password', '123456');
-            $comment = self::formatDateComment()." | ODP:{$odp->nama_odp} P:{$order->port}";
+            $comment = self::formatDateComment()." | ODP:{$order->displayOdpName()} P:{$order->port}";
 
             $addQuery = (new Query('/ppp/secret/add'))
                 ->equal('name', $pppoeUsername)

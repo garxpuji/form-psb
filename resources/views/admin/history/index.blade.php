@@ -369,7 +369,7 @@ $daftarBulan = [
 
                             <td class="px-4 py-3.5 text-xs">
                                 <div class="font-bold text-[#06233B]">
-                                    {{ $order->odp?->nama_odp ?? '-' }} (Port {{ $order->port }})
+                                    {{ $order->displayOdpName() }} (Port {{ $order->port }})
                                 </div>
                                 <div class="mt-1">
                                     @if ($order->tipe_koneksi === 'pppoe')

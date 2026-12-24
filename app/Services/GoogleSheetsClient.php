@@ -147,7 +147,7 @@ class GoogleSheetsClient
         return [
             "PSB #{$order->id}",
             $installedAt->format('Y-m-d H:i'),
-            trim((string) ($order->odp?->nama_odp ?? '-')),
+            trim($order->displayOdpName()),
             (string) $order->port,
             $isPppoe ? 'PPPoE' : 'Static IP',
             trim((string) ($order->hasil_poe_ip ?? '-')),

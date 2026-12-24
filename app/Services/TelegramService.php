@@ -97,7 +97,7 @@ class TelegramService
             "Alamat.      : {$order->alamat}",
             "SHARELOC     : {$order->shareloc}",
             "NO.TLP       : {$order->no_tlp}",
-            "ODP          : {$order->odp?->nama_odp}",
+            "ODP          : {$order->displayOdpName()}",
             "PORT         : {$order->port}",
             "PAKET        : {$order->paket?->nama_paket}",
             $deviceLine,
@@ -203,7 +203,7 @@ class TelegramService
             $mediaItems[] = [
                 'type' => 'photo',
                 'media' => "attach://{$attachKey}",
-                'caption' => "{$label} - {$order->nama_pelanggan} ({$order->odp?->nama_odp} P:{$order->port})",
+                'caption' => "{$label} - {$order->nama_pelanggan} ({$order->displayOdpName()} P:{$order->port})",
             ];
             $index++;
         }

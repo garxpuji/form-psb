@@ -146,7 +146,7 @@ class Ci3BillingClient
         return [
             'external_psb_id' => (int) $order->id,
             'customer' => [
-                'name' => self::formatBillingCustomerName((string) $order->nama_pelanggan, $order->odp?->nama_odp),
+                'name' => self::formatBillingCustomerName((string) $order->nama_pelanggan, $order->odp_label ?: $order->odp?->nama_odp),
                 'phone' => trim((string) $order->no_tlp),
                 'address' => trim((string) $order->alamat),
                 'shareloc' => trim((string) $order->shareloc),
@@ -159,7 +159,7 @@ class Ci3BillingClient
                 'ip_address' => $ipAddress,
                 'router_name' => trim((string) ($order->provisionedRouter?->nama_router ?? '')),
                 'router_ip' => trim((string) ($order->provisionedRouter?->ip_host ?? '')),
-                'odp_name' => trim((string) ($order->odp?->nama_odp ?? '')),
+                'odp_name' => trim((string) ($order->odp_label ?: $order->odp?->nama_odp ?? '')),
                 'odp_code' => trim((string) ($order->odp?->kode_odp ?? '')),
                 'odp_port' => (int) $order->port,
                 'mac_address' => trim((string) $order->mac_address),

@@ -67,6 +67,28 @@ class StorePsbOrderRequest extends FormRequest
             'shareloc' => ['required', 'string', 'max:500'],
             'no_tlp' => ['required', 'string', 'max:30'],
             'odp_id' => ['required', 'integer', 'exists:odps,id'],
+            'odp_detail' => [
+                'required',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $cleanDetail = strtoupper((string) preg_replace('/\s+/', '', trim((string) $value)));
+
+                    if ($cleanDetail === '' || preg_match('/^[A-Z0-9][A-Z0-9\-]*$/', $cleanDetail) !== 1) {
+                        $fail('Nomor / detail ODP hanya boleh berisi huruf, angka, atau tanda hubung (contoh: 15A, 4, 16C).');
+
+                        return;
+                    }
+
+                    $odpId = (int) $this->input('odp_id');
+                    if ($odpId > 0) {
+                        $groupName = strtoupper(trim((string) Odp::whereKey($odpId)->value('nama_odp')));
+                        if ($groupName !== '' && $cleanDetail === $groupName) {
+                            $fail("Masukkan nomor/detail setelah {$groupName} (contoh: 15A, 4, atau 16C).");
+                        }
+                    }
+                },
+            ],
             'port' => ['required', 'integer', 'min:1', 'max:32'],
             'paket_id' => ['required', 'integer', 'exists:pakets,id'],
             'mac_address' => [
@@ -122,8 +144,10 @@ class StorePsbOrderRequest extends FormRequest
             'alamat.required' => 'Alamat pemasangan wajib diisi.',
             'shareloc.required' => 'Link Shareloc / koordinat lokasi pelanggan wajib disertakan.',
             'no_tlp.required' => 'Nomor telepon pelanggan wajib diisi.',
-            'odp_id.required' => 'Silakan pilih ODP.',
-            'odp_id.exists' => 'ODP yang dipilih tidak valid.',
+            'odp_id.required' => 'Silakan pilih grup ODP.',
+            'odp_id.exists' => 'Grup ODP yang dipilih tidak valid.',
+            'odp_detail.required' => 'Nomor / detail ODP wajib diisi (contoh: 15A, 4, 16C).',
+            'odp_detail.max' => 'Nomor / detail ODP maksimal 50 karakter.',
             'port.required' => 'Nomor port ODP wajib diisi.',
             'port.min' => 'Nomor port minimal 1.',
             'port.max' => 'Nomor port maksimal 32.',

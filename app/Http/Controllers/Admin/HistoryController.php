@@ -179,7 +179,7 @@ class HistoryController extends Controller
                     self::sanitizeCsvCell($order->shareloc),
                     $order->sales_id !== null ? 'DENGAN SALES' : 'TANPA SALES',
                     self::sanitizeCsvCell($order->sales?->kode_sales_ip ?? 'TANPA SALES'),
-                    self::sanitizeCsvCell($order->odp?->nama_odp ?? '-'),
+                    self::sanitizeCsvCell($order->displayOdpName()),
                     $order->port,
                     self::sanitizeCsvCell($order->paket?->nama_paket ?? '-'),
                     strtoupper($order->tipe_koneksi),
@@ -383,7 +383,7 @@ class HistoryController extends Controller
 
         SqlLikeHelper::whereAnyLike(
             $query,
-            ['nama_pelanggan', 'alamat', 'no_tlp', 'hasil_poe_ip', 'mac_address', 'nama_teknisi'],
+            ['nama_pelanggan', 'alamat', 'no_tlp', 'odp_label', 'hasil_poe_ip', 'mac_address', 'nama_teknisi'],
             $filters['q']
         );
     }

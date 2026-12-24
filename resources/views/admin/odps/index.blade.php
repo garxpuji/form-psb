@@ -21,7 +21,7 @@
                     @endif
                 </div>
                 <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
-                    Atur daftar ODP lapangan dan pemetaan tab Google Sheet per prefix ODP. Saat jalur ODP dimigrasikan ke PPPoE, ubah status pada baris ODP agar PSB berikutnya langsung membuat PPPoE Secret.
+                    Atur daftar grup/prefix ODP (misal U, B, AA, GSA) dan pemetaan tab Google Sheet. Detail nomor ODP (misal 15A, 4, 16C) diisi teknisi saat pemasangan. Saat jalur ODP dimigrasikan ke PPPoE, ubah status pada baris ODP agar PSB berikutnya langsung membuat PPPoE Secret.
                 </p>
             </div>
             <form method="POST" action="{{ route('admin.odps.test-gsheet') }}" class="shrink-0">
@@ -41,14 +41,15 @@
             <form method="POST" action="{{ route('admin.odps.store') }}" class="mt-4 space-y-4">
                 @csrf
                 <div>
-                    <label for="nama_odp" class="block text-xs font-bold uppercase text-[#06233B]">Nama ODP (Label Lapangan)</label>
+                    <label for="nama_odp" class="block text-xs font-bold uppercase text-[#06233B]">Nama Grup / Prefix ODP</label>
                     <input
                         id="nama_odp"
                         name="nama_odp"
                         type="text"
                         required
-                        placeholder="Contoh: U15 B"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                        autocapitalize="characters"
+                        placeholder="Contoh: U, B, AA, GSA"
+                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold uppercase text-[#06233B]">
                 </div>
 
                 <div>
@@ -251,14 +252,16 @@
                     @csrf
                     @method('PUT')
                     <div>
-                        <label for="edit_nama_odp" class="block text-xs font-bold uppercase text-[#06233B]">Nama ODP</label>
+                        <label for="edit_nama_odp" class="block text-xs font-bold uppercase text-[#06233B]">Nama Grup / Prefix ODP</label>
                         <input
                             id="edit_nama_odp"
                             type="text"
                             name="nama_odp"
                             x-model="editingOdp.nama_odp"
                             required
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                            autocapitalize="characters"
+                            placeholder="Contoh: U, B, AA, GSA"
+                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold uppercase text-[#06233B]">
                     </div>
                     <div>
                         <label for="edit_kode_odp" class="block text-xs font-bold uppercase text-[#06233B]">Kode ODP</label>

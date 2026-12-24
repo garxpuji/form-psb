@@ -32,6 +32,7 @@ $psbFormConfig = [
     'initialShareloc' => (string) old('shareloc', ''),
     'initialNoTlp' => (string) old('no_tlp', ''),
     'initialOdpId' => (string) old('odp_id', ''),
+    'initialOdpDetail' => (string) old('odp_detail', ''),
     'initialPort' => (string) old('port', ''),
     'initialPaketId' => (string) old('paket_id', ''),
     'initialSalesId' => (string) old('sales_id', ''),
@@ -46,6 +47,7 @@ $psbFormConfig = [
     'resultCopyValue' => (string) ($psbResult['raw_poe_ip'] ?? $psbResult['hasil_poe_ip'] ?? ''),
     'ktpOcrEnabled' => (bool) ($ktpOcrEnabled ?? false),
     'ktpScanUrl' => route('psb.scan-ktp'),
+    'ontScanUrl' => route('psb.scan-ont'),
     'csrfToken' => csrf_token(),
 ];
 @endphp
@@ -334,48 +336,79 @@ $psbFormConfig = [
                             <h2 class="text-[clamp(1rem,1.6vw,1.125rem)] font-extrabold text-[#06233B]">2. ODP, Paket & Parameter Optik ONT</h2>
                         </div>
 
-                        <div>
-                            <label for="odp_id" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                Pilih ODP (Ketik untuk Cari) <span class="text-[#991B1B]">*</span>
-                            </label>
-                            <div class="mt-1.5">
-                                <select
-                                    id="odp_id"
-                                    name="odp_id"
-                                    required
-                                    x-ref="odpSelect"
-                                    @change="handleOdpChange($event.target.value)"
-                                    placeholder="Ketik nama ODP (misal: U15 B)...">
-                                    <option value="">-- Pilih ODP --</option>
-                                    @foreach ($odps as $odp)
-                                    <option
-                                        value="{{ $odp->id }}"
-                                        data-status="{{ $odp->status_upgrade }}"
-                                        data-kode="{{ $odp->kode_odp }}"
-                                        @selected((string) old('odp_id') === (string) $odp->id)>
-                                        {{ $odp->nama_odp }} {{ $odp->status_upgrade === 'upgrade' ? '[PPPoE]' : '[IP]' }}
-                                    </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <p x-show="hasFieldError('odp_id')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('odp_id')"></p>
-
-                            <template x-if="currentOdp()">
-                                <div class="mt-2 flex items-center justify-between rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-3 py-2 text-xs">
-                                    <span class="font-bold text-[#2C5270]">Mode konfigurasi otomatis:</span>
-                                    <span
-                                        x-show="currentOdp().status_upgrade === 'upgrade'"
-                                        class="inline-flex items-center rounded border border-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 font-mono font-bold text-[#075985]">
-                                        [PPPoE] Buat Secret Baru
-                                    </span>
-                                    <span
-                                        x-show="currentOdp().status_upgrade !== 'upgrade'"
-                                        class="inline-flex items-center rounded border border-[#D97706] bg-[#FEF3C7] px-2 py-0.5 font-mono font-bold text-[#78350F]">
-                                        [IP] Simple Queue + Static ARP
-                                    </span>
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div>
+                                <label for="odp_id" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
+                                    Grup ODP (Ketik untuk Cari) <span class="text-[#991B1B]">*</span>
+                                </label>
+                                <div class="mt-1.5">
+                                    <select
+                                        id="odp_id"
+                                        name="odp_id"
+                                        required
+                                        x-ref="odpSelect"
+                                        @change="handleOdpChange($event.target.value)"
+                                        placeholder="Pilih grup ODP (misal: U, B, AA)...">
+                                        <option value="">-- Pilih Grup ODP --</option>
+                                        @foreach ($odps as $odp)
+                                        <option
+                                            value="{{ $odp->id }}"
+                                            data-status="{{ $odp->status_upgrade }}"
+                                            data-kode="{{ $odp->kode_odp }}"
+                                            @selected((string) old('odp_id') === (string) $odp->id)>
+                                            {{ $odp->nama_odp }} {{ $odp->status_upgrade === 'upgrade' ? '[PPPoE]' : '[IP]' }}
+                                        </option>
+                                        @endforeach
+                                    </select>
                                 </div>
-                            </template>
+                                <p x-show="hasFieldError('odp_id')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('odp_id')"></p>
+                            </div>
+
+                            <div>
+                                <label for="odp_detail" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
+                                    Nomor / Detail ODP <span class="text-[#991B1B]">*</span>
+                                </label>
+                                <div class="mt-1.5 flex min-h-[46px] items-stretch overflow-hidden rounded-lg border-[1.5px]" :class="hasFieldError('odp_detail') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
+                                    <span
+                                        class="inline-flex min-w-[44px] shrink-0 items-center justify-center border-r border-[#7FA6C9] bg-[#EDF5FC] px-2.5 font-mono text-sm font-extrabold text-[#005F99]"
+                                        x-text="currentOdp() ? currentOdp().nama_odp : '-'">-</span>
+                                    <input
+                                        id="odp_detail"
+                                        name="odp_detail"
+                                        type="text"
+                                        x-model="odpDetail"
+                                        @input="clearOdpDetailError()"
+                                        required
+                                        maxlength="50"
+                                        autocapitalize="characters"
+                                        spellcheck="false"
+                                        :aria-invalid="hasFieldError('odp_detail') ? 'true' : 'false'"
+                                        placeholder="Misal: 15A, 4, 16C"
+                                        class="block w-full border-0 bg-transparent px-3 py-2.5 font-mono text-sm font-bold uppercase text-[#06233B] focus:outline-none focus:ring-0">
+                                </div>
+                                <p x-show="hasFieldError('odp_detail')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('odp_detail')"></p>
+                            </div>
                         </div>
+
+                        <template x-if="currentOdp()">
+                            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-3 py-2 text-xs">
+                                <div class="font-bold text-[#2C5270]">
+                                    ODP Lengkap:
+                                    <span class="font-mono font-extrabold text-[#06233B]" x-text="formattedOdpLabel()"></span>
+                                    <span x-show="port" x-cloak class="font-mono font-bold text-[#005F99]" x-text="' / Port ' + port"></span>
+                                </div>
+                                <span
+                                    x-show="currentOdp().status_upgrade === 'upgrade'"
+                                    class="inline-flex items-center rounded border border-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 font-mono font-bold text-[#075985]">
+                                    [PPPoE] Buat Secret Baru
+                                </span>
+                                <span
+                                    x-show="currentOdp().status_upgrade !== 'upgrade'"
+                                    class="inline-flex items-center rounded border border-[#D97706] bg-[#FEF3C7] px-2 py-0.5 font-mono font-bold text-[#78350F]">
+                                    [IP] Simple Queue + Static ARP
+                                </span>
+                            </div>
+                        </template>
 
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                             <div>
@@ -422,14 +455,26 @@ $psbFormConfig = [
                         </div>
 
                         <div>
-                            <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <label for="mac_address" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
                                     <span x-text="deviceIdentifierLabel()">MAC Address / SN ONT</span> <span class="text-[#991B1B]">*</span>
                                 </label>
-                                <span
-                                    class="shrink-0 rounded border px-2 py-0.5 font-mono text-xs font-bold"
-                                    :class="deviceIdentifierBadgeClass()"
-                                    x-text="deviceIdentifierBadgeText()">PILIH ODP</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span
+                                        class="shrink-0 rounded border px-2 py-0.5 font-mono text-xs font-bold"
+                                        :class="deviceIdentifierBadgeClass()"
+                                        x-text="deviceIdentifierBadgeText()">PILIH ODP</span>
+                                    <button
+                                        type="button"
+                                        @click="openOntScanner()"
+                                        :disabled="scanningOnt"
+                                        class="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#005F99] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:opacity-60">
+                                        <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8" />
+                                        </svg>
+                                        <span x-text="scanningOnt ? 'Memindai...' : ontScanButtonLabel()">Scan Barcode</span>
+                                    </button>
+                                </div>
                             </div>
                             <input
                                 id="mac_address"
@@ -446,6 +491,13 @@ $psbFormConfig = [
                                 placeholder="Pilih ODP dulu (MAC untuk non-upgrade, SN untuk upgrade)"
                                 class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 font-mono text-sm font-bold uppercase text-[#06233B]"
                                 :class="(macError !== '' || hasFieldError('mac_address')) ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
+                            <p
+                                x-show="ontScanStatus !== ''"
+                                x-cloak
+                                aria-live="polite"
+                                class="mt-1.5 text-xs font-bold"
+                                :class="ontScanTone === 'success' ? 'text-[#065F46]' : (ontScanTone === 'warning' ? 'text-[#92400E]' : 'text-[#005F99]')"
+                                x-text="ontScanStatus"></p>
                             <p x-show="macError !== ''" x-cloak aria-live="polite" class="mt-1 text-xs font-bold text-[#991B1B]" x-text="macError"></p>
                             <p x-show="macError === '' && hasFieldError('mac_address')" x-cloak aria-live="polite" class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('mac_address')"></p>
                         </div>
@@ -617,6 +669,15 @@ $psbFormConfig = [
                                     required
                                     @change="handlePhotoSelect($event, '{{ $item['field'] }}')"
                                     class="block w-full text-xs font-semibold text-[#06233B] file:mr-2.5 file:min-h-[44px] file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#005F99] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#054A78]">
+                                @if ($item['field'] === 'foto_ktp_pelanggan' && ($ktpOcrEnabled ?? false))
+                                <p
+                                    x-show="ktpScanStatus !== ''"
+                                    x-cloak
+                                    aria-live="polite"
+                                    class="mt-1.5 text-xs font-bold"
+                                    :class="ktpScanTone === 'success' ? 'text-[#065F46]' : (ktpScanTone === 'warning' ? 'text-[#92400E]' : 'text-[#005F99]')"
+                                    x-text="ktpNameLocked && namaPelanggan ? ('Nama terbaca: ' + namaPelanggan) : ktpScanStatus"></p>
+                                @endif
                                 <p x-show="hasFieldError('{{ $item['field'] }}')" x-cloak class="mt-1.5 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('{{ $item['field'] }}')"></p>
                             </div>
                         </div>
@@ -644,10 +705,10 @@ $psbFormConfig = [
                         </div>
                         <button
                             type="submit"
-                            :disabled="submitting || compressingCount > 0 || scanningKtp"
+                            :disabled="submitting || compressingCount > 0 || scanningKtp || scanningOnt"
                             class="flex min-h-[50px] w-full shrink-0 items-center justify-center gap-2.5 rounded-xl bg-[#005F99] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
                             <svg
-                                x-show="submitting || compressingCount > 0 || scanningKtp"
+                                x-show="submitting || compressingCount > 0 || scanningKtp || scanningOnt"
                                 x-cloak
                                 class="h-5 w-5 animate-spin text-white"
                                 xmlns="http://www.w3.org/2000/svg"
@@ -657,7 +718,7 @@ $psbFormConfig = [
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                             </svg>
-                            <span x-text="compressingCount > 0 ? 'Mengompresi Foto...' : (scanningKtp ? 'Membaca Nama KTP...' : (submitting ? 'Memproses Konfigurasi PSB...' : 'Kirim Data PSB & Buat Konfigurasi MikroTik'))">
+                            <span x-text="compressingCount > 0 ? 'Mengompresi Foto...' : (scanningKtp ? 'Membaca Nama KTP...' : (scanningOnt ? 'Memindai MAC / SN ONT...' : (submitting ? 'Memproses Konfigurasi PSB...' : 'Kirim Data PSB & Buat Konfigurasi MikroTik')))">
                                 Kirim Data PSB & Buat Konfigurasi MikroTik
                             </span>
                         </button>
@@ -703,6 +764,123 @@ $psbFormConfig = [
                 class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#7DD3FC] bg-[#005F99] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#054A78]">
                 <span>Cek Laporan</span>
             </button>
+        </div>
+    </div>
+
+    {{-- ONT BARCODE / QR CAMERA SCANNER MODAL --}}
+    <div
+        x-show="showOntScannerModal"
+        x-cloak
+        x-trap.inert.noscroll="showOntScannerModal"
+        @keydown.escape.window="closeOntScanner()"
+        class="fixed inset-0 z-50 flex items-end justify-center bg-[#06233B]/85 p-3 sm:items-center"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ont-scanner-modal-title">
+        <div class="w-full max-w-md rounded-2xl border-2 border-[#005F99] bg-white p-4 shadow-2xl sm:p-5">
+            <div class="flex items-start justify-between gap-3 border-b border-[#7FA6C9] pb-3">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 id="ont-scanner-modal-title" class="text-sm font-extrabold text-[#06233B]" x-text="ontScannerModalTitle()">Scan Barcode / QR ONT</h3>
+                        <span
+                            class="rounded border px-2 py-0.5 font-mono text-[11px] font-bold"
+                            :class="ontScanMode() === 'sn' ? 'border-[#0284C7] bg-[#E0F2FE] text-[#075985]' : (ontScanMode() === 'mac' ? 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]')"
+                            x-text="ontScanMode() === 'sn' ? 'MODE SN' : (ontScanMode() === 'mac' ? 'MODE MAC' : 'AUTO MAC / SN')"></span>
+                    </div>
+                    <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
+                        Arahkan kamera ke barcode atau QR Code pada stiker belakang ONT.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    @click="closeOntScanner()"
+                    class="min-h-[40px] shrink-0 rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-3 py-1.5 text-xs font-bold text-[#06233B] hover:bg-[#E0F2FE]">
+                    Tutup
+                </button>
+            </div>
+
+            <div class="relative mt-3 aspect-[4/3] w-full overflow-hidden rounded-xl border-2 border-[#072A47] bg-[#051F36]">
+                <video
+                    x-ref="ontScannerVideo"
+                    playsinline
+                    muted
+                    autoplay
+                    class="h-full w-full object-cover"
+                    x-show="ontScannerCameraError === ''"></video>
+
+                {{-- Barcode targeting frame overlay --}}
+                <div
+                    x-show="ontScannerCameraError === ''"
+                    class="pointer-events-none absolute inset-0 flex items-center justify-center p-5">
+                    <div class="relative h-32 w-full max-w-[300px] rounded-xl border-2 border-[#38BDF8] shadow-[0_0_0_9999px_rgba(5,31,54,0.45)]">
+                        <span class="absolute -left-0.5 -top-0.5 h-5 w-5 rounded-tl-lg border-l-4 border-t-4 border-[#7DD3FC]"></span>
+                        <span class="absolute -right-0.5 -top-0.5 h-5 w-5 rounded-tr-lg border-r-4 border-t-4 border-[#7DD3FC]"></span>
+                        <span class="absolute -bottom-0.5 -left-0.5 h-5 w-5 rounded-bl-lg border-b-4 border-l-4 border-[#7DD3FC]"></span>
+                        <span class="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-br-lg border-b-4 border-r-4 border-[#7DD3FC]"></span>
+                        <div class="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 bg-[#38BDF8]/90"></div>
+                    </div>
+                </div>
+
+                {{-- Fallback notice when camera stream is blocked/unavailable (e.g. non-HTTPS) --}}
+                <div
+                    x-show="ontScannerCameraError !== ''"
+                    x-cloak
+                    class="flex h-full flex-col items-center justify-center p-5 text-center text-white">
+                    <svg class="h-10 w-10 text-[#7DD3FC]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h3l2-2h4l2 2h3a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+                        <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <p class="mt-2.5 text-xs font-bold text-[#FEF3C7]" x-text="ontScannerCameraError"></p>
+                    <p class="mt-1 text-[11px] text-[#BAE6FD]">
+                        Anda tetap bisa memindai barcode/QR atau teks stiker menggunakan tombol "Scan dari Foto" di bawah.
+                    </p>
+                </div>
+            </div>
+
+            <p
+                x-show="ontScannerModalStatus !== ''"
+                x-cloak
+                aria-live="polite"
+                class="mt-2.5 rounded-lg border px-3 py-2 text-xs font-bold"
+                :class="ontScannerModalTone === 'warning' ? 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]' : (ontScannerModalTone === 'error' ? 'border-[#DC2626] bg-[#FEE2E2] text-[#991B1B]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]')"
+                x-text="ontScannerModalStatus"></p>
+
+            <input
+                x-ref="ontPhotoScanInput"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                class="hidden"
+                @change="handleOntPhotoScan($event)">
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        x-show="ontScannerTorchSupported"
+                        x-cloak
+                        type="button"
+                        @click="toggleOntScannerTorch()"
+                        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-bold transition"
+                        :class="ontScannerTorchOn ? 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]' : 'border-[#4A7396] bg-[#EDF5FC] text-[#06233B] hover:bg-[#E0F2FE]'">
+                        <span x-text="ontScannerTorchOn ? 'Senter: ON' : 'Senter: OFF'">Senter: OFF</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="$refs.ontPhotoScanInput.click()"
+                        :disabled="scanningOnt"
+                        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#005F99] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:opacity-60">
+                        <span x-text="scanningOnt ? 'Memindai Foto...' : 'Scan dari Foto'">Scan dari Foto</span>
+                    </button>
+                </div>
+
+                <button
+                    type="button"
+                    @click="closeOntScanner()"
+                    class="inline-flex min-h-[44px] items-center rounded-xl border-[1.5px] border-[#4A7396] bg-white px-3.5 py-2 text-xs font-bold text-[#06233B] hover:bg-[#EDF5FC]">
+                    Batal
+                </button>
+            </div>
         </div>
     </div>
 

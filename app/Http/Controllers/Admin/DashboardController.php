@@ -76,7 +76,7 @@ class DashboardController extends Controller
 
         SqlLikeHelper::whereAnyLike(
             $ordersQuery,
-            ['nama_pelanggan', 'hasil_poe_ip', 'mac_address', 'nama_teknisi', 'no_tlp'],
+            ['nama_pelanggan', 'odp_label', 'hasil_poe_ip', 'mac_address', 'nama_teknisi', 'no_tlp'],
             $search
         );
 

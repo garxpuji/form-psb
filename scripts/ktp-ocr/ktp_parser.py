@@ -11,6 +11,8 @@ _NAMA_LABEL_RE = re.compile(r"^[:;.\-\s]*n[a4o][mnr]{1,2}[a4]\b", re.IGNORECASE)
 _NIK_LABEL_RE = re.compile(r"^[:;.\-\s]*n[i1l]k\b", re.IGNORECASE)
 _NIK_DIGITS_RE = re.compile(r"\b\d{14,16}\b")
 _TTL_LABEL_RE = re.compile(r"(tempat|tgl|tanggal|lahir)", re.IGNORECASE)
+_BIRTH_DATE_RE = re.compile(r"\d{2}\s*[\-./]\s*\d{2}\s*[\-./]\s*\d{4}")
+_GENDER_RE = re.compile(r"\b(laki[\s\-]*laki|perempuan|gol\.?\s*darah)\b", re.IGNORECASE)
 
 _FORBIDDEN_EXACT = {
     "PROVINSI",
@@ -94,7 +96,7 @@ def normalize_ocr_boxes(raw_result: list[Any] | None) -> list[OcrBox]:
             continue
         poly, text, score = item[0], item[1], item[2]
         cleaned_text = str(text or "").strip()
-        if not cleaned_text or not poly:
+        if not cleaned_text or poly is None or len(poly) == 0:
             continue
 
         try:
@@ -156,6 +158,40 @@ def _strip_separator_only(text: str) -> str:
     return text.strip(" :;.-_|")
 
 
+def _is_non_name_value_box(box: OcrBox) -> bool:
+    """Reject boxes that clearly belong to other KTP fields (TTL date, NIK, gender, labels)."""
+    text = box.text
+    if _TTL_LABEL_RE.search(text) or _NIK_DIGITS_RE.search(text) or _BIRTH_DATE_RE.search(text):
+        return True
+    if _GENDER_RE.search(text):
+        return True
+    return False
+
+
+def _has_aligned_left_label(candidate: OcrBox, nama_label: OcrBox, boxes: list[OcrBox]) -> bool:
+    """Detect whether another KTP field label (e.g. Tempat/Tgl Lahir, even with OCR typos) sits to the left of candidate."""
+    left_col_max_x = max(nama_label.x_max, candidate.x_min) + nama_label.height * 0.4
+    for other in boxes:
+        if other is nama_label or other is candidate:
+            continue
+        if _strip_separator_only(other.text) == "":
+            continue
+        # Must sit below the "Nama" label and in the left label column (strictly left of candidate's value).
+        if other.y_center <= nama_label.y_center + nama_label.height * 0.45:
+            continue
+        if other.x_min > nama_label.x_min + nama_label.height * 3.0:
+            continue
+        if other.x_max > left_col_max_x:
+            continue
+        # If this left-column label aligns horizontally with the candidate value box (closer to candidate than Nama is),
+        # then candidate belongs to that lower field (e.g. Tempat/Tgl Lahir), NOT to Nama.
+        dist_to_other = abs(candidate.y_center - other.y_center)
+        dist_to_nama = abs(candidate.y_center - nama_label.y_center)
+        if dist_to_other <= max(other.height, candidate.height) * 0.55 and dist_to_other < dist_to_nama:
+            return True
+    return False
+
+
 def extract_ktp_name(raw_result: list[Any] | None) -> tuple[str | None, float]:
     """Extract only the customer's full name and confidence score from RapidOCR output."""
     boxes = normalize_ocr_boxes(raw_result)
@@ -172,16 +208,20 @@ def extract_ktp_name(raw_result: list[Any] | None) -> tuple[str | None, float]:
     for label in nama_labels:
         # 1a. Inline value inside the same box, e.g. "Nama : BUDI SANTOSO"
         inline_remainder = _NAMA_LABEL_RE.sub("", label.text, count=1)
-        inline_clean = sanitize_ktp_name(inline_remainder)
-        if is_valid_ktp_name(inline_clean):
-            return inline_clean, round(label.score, 4)
+        if not _BIRTH_DATE_RE.search(inline_remainder):
+            inline_clean = sanitize_ktp_name(inline_remainder)
+            if is_valid_ktp_name(inline_clean):
+                return inline_clean, round(label.score, 4)
 
-        # 1b. Value in separate box(es) to the right on the same horizontal line
+        # 1b. Value in separate box(es) strictly on the SAME horizontal line as "Nama".
+        # Indonesian e-KTP vertical line spacing is ~0.75-0.85x box height, so tolerance must stay <= 0.50x.
         row_candidates = [
             b for b in boxes
             if b is not label
-            and b.x_min >= label.x_max - (label.height * 0.6)
-            and abs(b.y_center - label.y_center) <= max(label.height, b.height) * 0.9
+            and b.x_min >= label.x_max - (label.height * 0.5)
+            and abs(b.y_center - label.y_center) <= max(label.height, b.height) * 0.50
+            and not _is_non_name_value_box(b)
+            and not _has_aligned_left_label(b, label, boxes)
             and _strip_separator_only(b.text) != ""
         ]
         row_candidates.sort(key=lambda b: b.x_min)
@@ -190,17 +230,17 @@ def extract_ktp_name(raw_result: list[Any] | None) -> tuple[str | None, float]:
             parts = [b.text for b in row_candidates]
             scores = [b.score for b in row_candidates]
 
-            # Check if a long name wraps to a second line right below the first name box
+            # Check if a genuinely long name wraps to a second line directly below the first name box
+            # (with NO field label in the left column aligned with that second line).
             first_val = row_candidates[0]
             below_candidates = [
                 b for b in boxes
                 if b not in row_candidates
                 and b is not label
-                and 0 < (b.y_min - first_val.y_max) <= first_val.height * 0.85
+                and first_val.height * 0.55 <= (b.y_center - first_val.y_center) <= first_val.height * 1.55
                 and abs(b.x_min - first_val.x_min) <= first_val.height * 2.5
-                and not _TTL_LABEL_RE.search(b.text)
-                and not _NIK_DIGITS_RE.search(b.text)
-                and not re.search(r"\d{2}-\d{2}-\d{4}", b.text)
+                and not _is_non_name_value_box(b)
+                and not _has_aligned_left_label(b, label, boxes)
                 and _strip_separator_only(b.text) != ""
             ]
             below_candidates.sort(key=lambda b: (b.y_center, b.x_min))
@@ -220,7 +260,7 @@ def extract_ktp_name(raw_result: list[Any] | None) -> tuple[str | None, float]:
         b for b in boxes
         if _NIK_LABEL_RE.search(b.text) or _NIK_DIGITS_RE.search(b.text)
     ]
-    ttl_boxes = [b for b in boxes if _TTL_LABEL_RE.search(b.text)]
+    ttl_boxes = [b for b in boxes if _TTL_LABEL_RE.search(b.text) or _BIRTH_DATE_RE.search(b.text)]
 
     if nik_boxes and ttl_boxes:
         nik_y = max(b.y_center for b in nik_boxes)
@@ -230,8 +270,7 @@ def extract_ktp_name(raw_result: list[Any] | None) -> tuple[str | None, float]:
                 b for b in boxes
                 if nik_y < b.y_center < ttl_y
                 and not _NAMA_LABEL_RE.search(b.text)
-                and not _NIK_DIGITS_RE.search(b.text)
-                and not _TTL_LABEL_RE.search(b.text)
+                and not _is_non_name_value_box(b)
             ]
             between.sort(key=lambda b: (b.y_center, b.x_min))
             for candidate_box in between:

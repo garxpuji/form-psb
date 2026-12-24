@@ -150,7 +150,7 @@ class GoogleSheetsIntegrationTest extends TestCase
         $this->assertSame('ODP L', GoogleSheetsClient::extractOdpPrefixTabName('ODP L5'));
         $this->assertSame('ODP- A-B-1-', GoogleSheetsClient::sanitizeSheetTitle('ODP: A/B*1?'));
 
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $this->assertSame('ODP U', $client->resolveTargetTabName($odp));
         $this->assertSame('spreadsheet-test-123', $client->resolveTargetSpreadsheetId($odp));
 
@@ -222,8 +222,9 @@ class GoogleSheetsIntegrationTest extends TestCase
             return Http::response([], 404);
         });
 
-        $upgradedOdp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $upgradedOdp = Odp::where('nama_odp', 'U')->firstOrFail();
         $pppoeOrder = $this->createSampleOrder($upgradedOdp, 'pppoe', '12_01_17_00768_PELANGGAN', 'ZTEGC1234567');
+        $pppoeOrder->update(['odp_label' => 'U15B']);
         (new SyncPsbOrderToGoogleSheetJob($pppoeOrder->id))->handle(app(GoogleSheetsClient::class));
 
         $pppoeOrder->refresh();
@@ -238,14 +239,14 @@ class GoogleSheetsIntegrationTest extends TestCase
         $pppoeRow = $appendedPayloads[1]['row'];
         $this->assertCount(23, $pppoeRow);
         $this->assertSame("PSB #{$pppoeOrder->id}", $pppoeRow[0]);
-        $this->assertSame('U15 B', $pppoeRow[2]);
+        $this->assertSame('U15B', $pppoeRow[2]);
         $this->assertSame('PPPoE', $pppoeRow[4]);
         $this->assertSame('12_01_17_00768_PELANGGAN', $pppoeRow[5]);
         $this->assertSame('-', $pppoeRow[6]);
         $this->assertSame('ZTEGC1234567', $pppoeRow[13]);
         $this->assertSame('-', $pppoeRow[14]);
 
-        $staticOdp = Odp::where('nama_odp', 'GSMA-01')->firstOrFail();
+        $staticOdp = Odp::where('nama_odp', 'GSMA')->firstOrFail();
         $staticOrder = $this->createSampleOrder($staticOdp, 'static_ip', '172.16.51.247', '14:79:F3:9E:31:5B', 'KD-51247-PELANGGAN');
         (new SyncPsbOrderToGoogleSheetJob($staticOrder->id))->handle(app(GoogleSheetsClient::class));
 
@@ -265,7 +266,7 @@ class GoogleSheetsIntegrationTest extends TestCase
 
     public function test_idempotency_skips_duplicate_append_when_order_tag_already_exists(): void
     {
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $order = $this->createSampleOrder($odp, 'pppoe', '12_01_17_00770_IDEM', 'HWTC1A2B3C4D');
         $appendCount = 0;
 
@@ -315,7 +316,7 @@ class GoogleSheetsIntegrationTest extends TestCase
 
     public function test_job_retries_on_transient_429_and_marks_403_permanent_failure(): void
     {
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $order429 = $this->createSampleOrder($odp, 'pppoe', '12_01_17_00771_RETRY', 'ZTEGC4290001');
 
         Http::fake([
@@ -358,7 +359,7 @@ class GoogleSheetsIntegrationTest extends TestCase
         ]);
 
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
 
         $this->actingAs($admin)
             ->post(route('admin.odps.test-gsheet'))
@@ -500,7 +501,7 @@ class GoogleSheetsIntegrationTest extends TestCase
 
         // M-3: Toggling ODP upgrade status records an entry to the audit log channel.
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
 
         $auditLogger = Mockery::mock(LoggerInterface::class);
         $auditLogger->shouldReceive('info')

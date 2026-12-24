@@ -175,7 +175,7 @@ class PsbRoutingResolver
 
         if ($strategy === 'odp_prefix_split') {
             $router = $this->findDistributionRouterByName((string) $rule['router_name'], $sales);
-            $odpName = strtoupper(trim((string) ($order->odp?->nama_odp ?? '')));
+            $odpName = strtoupper(trim((string) ($order->odp_label ?: $order->odp?->nama_odp ?? '')));
             $odpPrefix = strtoupper((string) ($rule['odp_prefix'] ?? ''));
 
             $branch = ($odpPrefix !== '' && str_starts_with($odpName, $odpPrefix))

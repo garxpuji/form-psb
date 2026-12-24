@@ -81,7 +81,7 @@ class PsbProvisioningTest extends TestCase
     public function test_psb_submission_requires_shareloc_and_five_mandatory_photos(): void
     {
         $user = User::where('username', 'andri')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $sale = Sale::where('kode_sales_ip', 'KD')->firstOrFail();
 
@@ -90,6 +90,7 @@ class PsbProvisioningTest extends TestCase
             'alamat' => 'Jl. Merdeka No. 10',
             'no_tlp' => '08123456789',
             'odp_id' => $odp->id,
+            'odp_detail' => '15B',
             'port' => 5,
             'paket_id' => $paket->id,
             'mac_address' => 'f814fe876d0a',
@@ -142,7 +143,7 @@ class PsbProvisioningTest extends TestCase
         ]);
 
         $user = User::where('username', 'andri')->firstOrFail(); // Assigned to TEAM 1
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();   // kode_odp=12, upgrade, last_seq=767
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();   // kode_odp=12, upgrade, last_seq=767
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $sale = Sale::where('kode_sales_ip', 'KD')->firstOrFail(); // kode_sales_pppoe=17 (SUMARDI)
 
@@ -182,6 +183,7 @@ class PsbProvisioningTest extends TestCase
             'shareloc' => 'https://www.google.com/maps?q=-6.200000,106.816666',
             'no_tlp' => '08123456789',
             'odp_id' => $odp->id,
+            'odp_detail' => '15B',
             'port' => 5,
             'paket_id' => $paket->id,
             'mac_address' => 'ztegc1234567',
@@ -251,6 +253,7 @@ class PsbProvisioningTest extends TestCase
         $this->actingAs($user)
             ->post('/psb', array_merge($basePayload, $this->fakeMandatoryPhotos(), [
                 'odp_id' => $upgradedOdp->id,
+                'odp_detail' => '15A',
                 'mac_address' => 'F8:14:FE:87:6D:0A',
             ]))
             ->assertSessionHasErrors('mac_address');
@@ -259,6 +262,7 @@ class PsbProvisioningTest extends TestCase
         $this->actingAs($user)
             ->post('/psb', array_merge($basePayload, $this->fakeMandatoryPhotos(), [
                 'odp_id' => $legacyOdp->id,
+                'odp_detail' => '04C',
                 'mac_address' => 'ZTEGC1234567',
             ]))
             ->assertSessionHasErrors('mac_address');
@@ -271,7 +275,7 @@ class PsbProvisioningTest extends TestCase
         ]);
 
         $user = User::where('username', 'eko')->firstOrFail(); // telegram_group_id = null -> ALL TEAM PSB [NON-TIM PSB]
-        $odp = Odp::where('nama_odp', 'K04 C')->firstOrFail(); // belum_upgrade
+        $odp = Odp::where('nama_odp', 'K')->firstOrFail(); // belum_upgrade
         $paket = Paket::where('nama_paket', '15mbps')->firstOrFail();
         $sale = Sale::where('kode_sales_ip', 'KD')->firstOrFail();
         $router = $sale->ipRouter;
@@ -336,6 +340,7 @@ class PsbProvisioningTest extends TestCase
             'shareloc' => 'https://maps.app.goo.gl/nurhaida123',
             'no_tlp' => '081299998888',
             'odp_id' => $odp->id,
+            'odp_detail' => '04C',
             'port' => 8,
             'paket_id' => $paket->id,
             'mac_address' => 'AA:BB:CC:11:22:33',
@@ -379,7 +384,7 @@ class PsbProvisioningTest extends TestCase
         ]);
 
         $user = User::where('username', 'andri')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $sale = Sale::where('kode_sales_ip', 'PN')->firstOrFail();
 
@@ -396,6 +401,7 @@ class PsbProvisioningTest extends TestCase
             'shareloc' => 'https://www.google.com/maps?q=-6.21,106.82',
             'no_tlp' => '081111222333',
             'odp_id' => $odp->id,
+            'odp_detail' => '15A',
             'port' => 3,
             'paket_id' => $paket->id,
             'mac_address' => '112233445566',
@@ -528,7 +534,7 @@ class PsbProvisioningTest extends TestCase
     public function test_admin_can_toggle_odp_upgrade_status_in_one_click(): void
     {
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'K04 C')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'K')->firstOrFail();
         $this->assertSame('belum_upgrade', $odp->status_upgrade);
 
         $this->actingAs($admin)
@@ -575,7 +581,7 @@ class PsbProvisioningTest extends TestCase
         ]);
 
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'U15 B')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $sale = Sale::where('kode_sales_ip', 'PN')->firstOrFail();
 
@@ -676,7 +682,7 @@ class PsbProvisioningTest extends TestCase
     {
         $provisioner = new MikrotikProvisionerService;
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'K04 C')->firstOrFail(); // belum_upgrade
+        $odp = Odp::where('nama_odp', 'K')->firstOrFail(); // belum_upgrade
         $paket10 = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $paket20 = Paket::where('nama_paket', '20mbps')->firstOrFail();
         $gayuhSale = Sale::where('kode_sales_pppoe', '01')->firstOrFail();
@@ -718,7 +724,7 @@ class PsbProvisioningTest extends TestCase
     {
         $provisioner = new MikrotikProvisionerService;
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'K04 C')->firstOrFail(); // belum_upgrade
+        $odp = Odp::where('nama_odp', 'K')->firstOrFail(); // belum_upgrade
         $paket30 = Paket::where('nama_paket', '30mbps')->firstOrFail();
         $paket50 = Paket::where('nama_paket', '50mbps')->firstOrFail();
         $gayuhSale = Sale::where('kode_sales_pppoe', '01')->firstOrFail();
@@ -763,9 +769,9 @@ class PsbProvisioningTest extends TestCase
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $habudin = Sale::where('kode_sales_pppoe', '09')->firstOrFail();
 
-        $odpGsa = Odp::where('nama_odp', 'GSA-01')->firstOrFail();
-        $odpGsb = Odp::where('nama_odp', 'GSB-01')->firstOrFail();
-        $odpGsma = Odp::where('nama_odp', 'GSMA-01')->firstOrFail();
+        $odpGsa = Odp::where('nama_odp', 'GSA')->firstOrFail();
+        $odpGsb = Odp::where('nama_odp', 'GSB')->firstOrFail();
+        $odpGsma = Odp::where('nama_odp', 'GSMA')->firstOrFail();
 
         // Habudin + GSA -> SEWAN on RO_POS1
         $orderGsa = new PsbOrder(['user_id' => $admin->id, 'odp_id' => $odpGsa->id, 'paket_id' => $paket->id, 'sales_id' => $habudin->id]);
@@ -802,7 +808,7 @@ class PsbProvisioningTest extends TestCase
     {
         $provisioner = new MikrotikProvisionerService;
         $admin = User::where('username', 'admin')->firstOrFail();
-        $odp = Odp::where('nama_odp', 'K04 C')->firstOrFail();
+        $odp = Odp::where('nama_odp', 'K')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
 
         $pay = Sale::where('kode_sales_pppoe', '08')->firstOrFail();
@@ -843,5 +849,80 @@ class PsbProvisioningTest extends TestCase
         $this->assertSame('ASTONI NURHAID', $provisioner->cleanCustomerNameForQueue('Astoni / Nurhaid'));
         $this->assertSame('PELANGGAN', $provisioner->cleanCustomerNameForQueue('---'));
         $this->assertSame('ASTONI_NURHAID', $provisioner->cleanCustomerNameForPppoe('Astoni / Nurhaid'));
+    }
+
+    public function test_odp_group_and_detail_formatting_and_validation(): void
+    {
+        $this->assertSame('U15A', PsbOrder::formatOdpLabel('U', '15A'));
+        $this->assertSame('U15B', PsbOrder::formatOdpLabel('U', 'u15b'));
+        $this->assertSame('B4', PsbOrder::formatOdpLabel('B', '4'));
+        $this->assertSame('AA16C', PsbOrder::formatOdpLabel('AA', '16C'));
+        $this->assertSame('AA16C', PsbOrder::formatOdpLabel('AA', 'aa16c'));
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $this->actingAs($admin)
+            ->post(route('admin.odps.store'), [
+                'nama_odp' => 'aa',
+                'kode_odp' => '25',
+                'status_upgrade' => 'upgrade',
+                'last_seq' => 0,
+            ])
+            ->assertRedirect(route('admin.odps.index'));
+
+        $odpAa = Odp::where('nama_odp', 'AA')->firstOrFail();
+        $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
+        $teknisi = User::where('username', 'andri')->firstOrFail();
+
+        // Repeating only the group name without detail suffix is rejected.
+        $this->actingAs($teknisi)
+            ->post('/psb', array_merge([
+                'nama_pelanggan' => 'Uji AA',
+                'alamat' => 'Jl. AA',
+                'shareloc' => 'https://www.google.com/maps?q=-6.2,106.8',
+                'no_tlp' => '081200001111',
+                'odp_id' => $odpAa->id,
+                'odp_detail' => 'AA',
+                'port' => 4,
+                'paket_id' => $paket->id,
+                'mac_address' => 'ZTEGC7654321',
+                'brand_router' => 'ZTE F609',
+                'jarak_kabel' => '50m',
+                'signal_odp' => '-17',
+                'signal_ont' => '-18',
+            ], $this->fakeMandatoryPhotos()))
+            ->assertSessionHasErrors('odp_detail');
+
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true], 200)]);
+        $mockProvisioner = Mockery::mock(MikrotikProvisionerService::class)->makePartial();
+        $mockProvisioner->shouldReceive('provisionOrder')->once()->andReturn('25_01_01_00001_UJI_AA');
+        $this->app->instance(MikrotikProvisionerService::class, $mockProvisioner);
+
+        $this->actingAs($teknisi)
+            ->post('/psb', array_merge([
+                'nama_pelanggan' => 'Uji AA',
+                'alamat' => 'Jl. AA',
+                'shareloc' => 'https://www.google.com/maps?q=-6.2,106.8',
+                'no_tlp' => '081200001111',
+                'odp_id' => $odpAa->id,
+                'odp_detail' => '16c',
+                'port' => 4,
+                'paket_id' => $paket->id,
+                'mac_address' => 'ZTEGC7654321',
+                'brand_router' => 'ZTE F609',
+                'jarak_kabel' => '50m',
+                'signal_odp' => '-17',
+                'signal_ont' => '-18',
+            ], $this->fakeMandatoryPhotos()))
+            ->assertRedirect(route('psb.create'));
+
+        $order = PsbOrder::latest('id')->firstOrFail();
+        $this->assertSame('AA16C', $order->odp_label);
+        $this->assertSame('AA16C', $order->displayOdpName());
+
+        Http::assertSent(function ($request): bool {
+            return str_contains($request->url(), '/sendMessage')
+                && str_contains($request['text'], 'ODP          : AA16C')
+                && str_contains($request['text'], 'PORT         : 4');
+        });
     }
 }

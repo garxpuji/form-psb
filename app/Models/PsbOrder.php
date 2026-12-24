@@ -69,6 +69,7 @@ class PsbOrder extends Model
         'shareloc',
         'no_tlp',
         'odp_id',
+        'odp_label',
         'port',
         'paket_id',
         'mac_address',
@@ -144,6 +145,43 @@ class PsbOrder extends Model
         return 'https://www.google.com/maps/search/?api=1&query='.urlencode($raw);
     }
 
+    /**
+     * Combine an ODP group prefix (e.g. "U", "B", "AA") with technician-entered detail (e.g. "15A", "4", "16C")
+     * while preventing accidental double-prefixing (e.g. "U" + "U15A" -> "U15A").
+     */
+    public static function formatOdpLabel(string $groupName, string $detail): string
+    {
+        $group = strtoupper(trim($groupName));
+        $cleanDetail = strtoupper((string) preg_replace('/\s+/', '', trim($detail)));
+
+        if ($cleanDetail === '') {
+            return $group;
+        }
+
+        if ($group !== '' && str_starts_with($cleanDetail, $group) && strlen($cleanDetail) > strlen($group)) {
+            $suffix = substr($cleanDetail, strlen($group));
+
+            return $group.$suffix;
+        }
+
+        return $group.$cleanDetail;
+    }
+
+    /**
+     * Return the full ODP label for display, reports, billing, and exports.
+     */
+    public function displayOdpName(): string
+    {
+        $label = trim((string) ($this->odp_label ?? ''));
+        if ($label !== '') {
+            return $label;
+        }
+
+        $group = trim((string) ($this->odp?->nama_odp ?? ''));
+
+        return $group !== '' ? $group : '-';
+    }
+
     public function usesSerialNumber(): bool
     {
         if ($this->tipe_koneksi !== null && $this->tipe_koneksi !== '') {
@@ -190,7 +228,7 @@ class PsbOrder extends Model
             'nama_pelanggan' => $this->nama_pelanggan,
             'no_tlp' => $this->no_tlp,
             'alamat' => $this->alamat,
-            'odp' => ($this->odp?->nama_odp ?? '-').' / Port '.$this->port,
+            'odp' => $this->displayOdpName().' / Port '.$this->port,
             'paket' => $this->paket?->nama_paket ?? '-',
             'mac_address' => $this->mac_address,
             'device_identifier_label' => $this->usesSerialNumber()

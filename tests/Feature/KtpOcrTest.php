@@ -147,6 +147,77 @@ class KtpOcrTest extends TestCase
             ->get(route('psb.create'))
             ->assertOk()
             ->assertSee('Scan KTP')
-            ->assertSee('"ktpOcrEnabled":true', false);
+            ->assertSee('Scan Barcode')
+            ->assertSee('"ktpOcrEnabled":true', false)
+            ->assertSee('"ontScanUrl":', false);
+    }
+
+    public function test_scan_ont_extracts_mac_or_sn_by_mode_and_validates_payload(): void
+    {
+        config()->set('services.ktp_ocr.enabled', true);
+        config()->set('services.ktp_ocr.url', 'http://127.0.0.1:8765');
+
+        Http::fake([
+            'http://127.0.0.1:8765/scan-ont' => Http::response([
+                'ok' => true,
+                'mac' => 'f814fe876d0a',
+                'sn' => 'ztegc1234567',
+                'confidence' => 0.9412,
+            ], 200),
+        ]);
+
+        $user = User::factory()->create([
+            'username' => 'teknisi_ont_scan',
+            'role' => 'teknisi',
+            'is_active' => true,
+        ]);
+
+        $photo = UploadedFile::fake()->image('ont.jpg', 1000, 750);
+
+        $this->actingAs($user)
+            ->postJson(route('psb.scan-ont'), ['foto_mac_ont' => $photo, 'mode' => 'mac'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'type' => 'mac',
+                'value' => 'F8:14:FE:87:6D:0A',
+                'mac' => 'F8:14:FE:87:6D:0A',
+                'sn' => 'ZTEGC1234567',
+            ]);
+
+        $this->actingAs($user)
+            ->postJson(route('psb.scan-ont'), ['foto_mac_ont' => $photo, 'mode' => 'sn'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'type' => 'sn',
+                'value' => 'ZTEGC1234567',
+            ]);
+
+        $this->actingAs($user)
+            ->postJson(route('psb.scan-ont'), ['foto_mac_ont' => $photo, 'mode' => 'invalid'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['mode']);
+    }
+
+    public function test_scan_ont_returns_503_when_ocr_disabled(): void
+    {
+        config()->set('services.ktp_ocr.enabled', false);
+
+        $user = User::factory()->create([
+            'username' => 'teknisi_ont_off',
+            'role' => 'teknisi',
+            'is_active' => true,
+        ]);
+
+        $photo = UploadedFile::fake()->image('ont.jpg', 800, 600);
+
+        $this->actingAs($user)
+            ->postJson(route('psb.scan-ont'), ['foto_mac_ont' => $photo, 'mode' => 'sn'])
+            ->assertStatus(503)
+            ->assertJson([
+                'ok' => false,
+                'value' => null,
+            ]);
     }
 }

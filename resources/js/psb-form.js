@@ -84,6 +84,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
         shareloc: config.initialShareloc || '',
         noTlp: config.initialNoTlp || '',
         selectedOdpId: config.initialOdpId || '',
+        odpDetail: config.initialOdpDetail || '',
         port: config.initialPort || '',
         selectedPaketId: config.initialPaketId || '',
         selectedSalesId: config.initialSalesId || '',
@@ -121,11 +122,23 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
         copied: false,
         ktpOcrEnabled: Boolean(config.ktpOcrEnabled),
         ktpScanUrl: config.ktpScanUrl || '',
+        ontScanUrl: config.ontScanUrl || '',
         csrfToken: config.csrfToken || '',
         scanningKtp: false,
         ktpNameLocked: false,
         ktpScanStatus: '',
         ktpScanTone: 'info',
+        showOntScannerModal: false,
+        scanningOnt: false,
+        ontScanStatus: '',
+        ontScanTone: 'info',
+        ontScannerModalStatus: '',
+        ontScannerModalTone: 'info',
+        ontScannerCameraError: '',
+        ontScannerTorchSupported: false,
+        ontScannerTorchOn: false,
+        ontLiveScanner: null,
+        scannedOntCache: { mac: null, sn: null },
 
         init() {
             if (this.$refs.odpSelect && window.TomSelect) {
@@ -172,16 +185,78 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             if (this.macInput) {
                 this.formatDeviceIdentifierInput();
             }
+
+            window.addEventListener('beforeunload', () => {
+                this.stopOntLiveScanner();
+            });
         },
 
         handleOdpChange(val) {
             this.selectedOdpId = val;
             delete this.fieldErrors.odp_id;
+            delete this.fieldErrors.odp_detail;
             this.macError = '';
             delete this.fieldErrors.mac_address;
-            if (this.macInput && this.currentOdp()) {
+
+            const odp = this.currentOdp();
+            if (!odp) {
+                return;
+            }
+
+            if (this.isUpgradeOdp()) {
+                if (this.scannedOntCache.sn) {
+                    this.macInput = this.scannedOntCache.sn;
+                    this.formatDeviceIdentifierInput();
+                    this.ontScanTone = 'success';
+                    this.ontScanStatus = `SN ONT otomatis disesuaikan dari hasil scan: ${this.macInput}`;
+                    return;
+                }
+            } else {
+                if (this.scannedOntCache.mac) {
+                    this.macInput = this.scannedOntCache.mac;
+                    this.formatDeviceIdentifierInput();
+                    this.ontScanTone = 'success';
+                    this.ontScanStatus = `MAC Address otomatis disesuaikan dari hasil scan: ${this.macInput}`;
+                    return;
+                }
+
+                // Prevent mangling a previously scanned non-hex SN (e.g. ZXIC01717E20 -> C0:17:17:E2:0).
+                if (this.macInput && /[^0-9A-Fa-f:\-\s]/.test(this.macInput)) {
+                    const prevVal = this.macInput;
+                    this.macInput = '';
+                    this.ontScanTone = 'warning';
+                    this.ontScanStatus = `Nilai sebelumnya (${prevVal}) adalah SN, bukan MAC. Klik "Scan MAC" atau ketik MAC 12 digit hex.`;
+                    return;
+                }
+            }
+
+            if (this.macInput) {
                 this.formatDeviceIdentifierInput();
             }
+        },
+
+        clearOdpDetailError() {
+            delete this.fieldErrors.odp_detail;
+        },
+
+        formattedOdpLabel() {
+            const odp = this.currentOdp();
+            if (!odp) {
+                return '-';
+            }
+
+            const group = String(odp.nama_odp || '').trim().toUpperCase();
+            const cleanDetail = String(this.odpDetail || '').trim().replace(/\s+/g, '').toUpperCase();
+
+            if (!cleanDetail) {
+                return group || '-';
+            }
+
+            if (group && cleanDetail.startsWith(group) && cleanDetail.length > group.length) {
+                return group + cleanDetail.slice(group.length);
+            }
+
+            return group + cleanDetail;
         },
 
         step1Complete() {
@@ -196,6 +271,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
         step2Complete() {
             return Boolean(
                 this.selectedOdpId &&
+                this.odpDetail.trim() &&
                 this.port &&
                 this.selectedPaketId &&
                 this.isValidDeviceIdentifier() &&
@@ -429,6 +505,290 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             );
         },
 
+        ontScanMode() {
+            if (!this.currentOdp()) {
+                return 'auto';
+            }
+            return this.isUpgradeOdp() ? 'sn' : 'mac';
+        },
+
+        ontScanButtonLabel() {
+            if (!this.currentOdp()) {
+                return 'Scan MAC / SN';
+            }
+            return this.isUpgradeOdp() ? 'Scan SN' : 'Scan MAC';
+        },
+
+        ontScannerModalTitle() {
+            if (!this.currentOdp()) {
+                return 'Scan Barcode / QR MAC & SN ONT';
+            }
+            return this.isUpgradeOdp() ? 'Scan Barcode / QR SN ONT' : 'Scan Barcode / QR MAC Address';
+        },
+
+        stopOntLiveScanner() {
+            if (this.ontLiveScanner) {
+                try {
+                    this.ontLiveScanner.stop();
+                } catch {
+                    // Ignore cleanup errors.
+                }
+                this.ontLiveScanner = null;
+            }
+            this.ontScannerTorchSupported = false;
+            this.ontScannerTorchOn = false;
+        },
+
+        async loadOntScanner() {
+            if (window.ontScanner) {
+                return window.ontScanner;
+            }
+            const mod = await import('./ont-scanner');
+            return window.ontScanner || mod;
+        },
+
+        async openOntScanner() {
+            this.showOntScannerModal = true;
+            this.ontScannerCameraError = '';
+            this.ontScannerModalTone = 'info';
+            this.ontScannerModalStatus = 'Menyiapkan kamera belakang...';
+
+            await this.$nextTick();
+
+            let scannerApi = null;
+            try {
+                scannerApi = await this.loadOntScanner();
+            } catch {
+                scannerApi = null;
+            }
+
+            if (!scannerApi || !this.$refs.ontScannerVideo) {
+                this.ontScannerCameraError = 'Modul scanner kamera tidak tersedia. Gunakan "Scan dari Foto".';
+                this.ontScannerModalStatus = '';
+                return;
+            }
+
+            this.stopOntLiveScanner();
+
+            this.ontLiveScanner = scannerApi.createLiveOntScanner({
+                videoEl: this.$refs.ontScannerVideo,
+                getMode: () => this.ontScanMode(),
+                onDetected: (parsed) => {
+                    this.applyOntScanResult(parsed, 'barcode');
+                    this.closeOntScanner();
+                },
+                onMismatch: (parsed) => {
+                    this.ontScannerModalTone = 'warning';
+                    this.ontScannerModalStatus = parsed.message || 'Kode tidak sesuai. Arahkan ke barcode yang benar.';
+                },
+                onStatus: (msg) => {
+                    this.ontScannerModalTone = 'info';
+                    this.ontScannerModalStatus = msg;
+                },
+                onTorchCapability: (supported, isOn) => {
+                    this.ontScannerTorchSupported = Boolean(supported);
+                    this.ontScannerTorchOn = Boolean(isOn);
+                },
+            });
+
+            try {
+                await this.ontLiveScanner.start();
+            } catch (err) {
+                this.stopOntLiveScanner();
+                this.ontScannerCameraError = err?.message || 'Kamera tidak dapat dibuka.';
+                this.ontScannerModalStatus = '';
+            }
+        },
+
+        closeOntScanner() {
+            this.stopOntLiveScanner();
+            this.showOntScannerModal = false;
+            this.ontScannerCameraError = '';
+            this.ontScannerModalStatus = '';
+        },
+
+        async toggleOntScannerTorch() {
+            if (!this.ontLiveScanner) {
+                return;
+            }
+            await this.ontLiveScanner.setTorch(!this.ontScannerTorchOn);
+        },
+
+        applyOntScanResult(parsed, source = 'barcode') {
+            if (!parsed || !parsed.value) {
+                return;
+            }
+
+            if (parsed.mac) {
+                this.scannedOntCache.mac = String(parsed.mac);
+            }
+            if (parsed.sn) {
+                this.scannedOntCache.sn = String(parsed.sn);
+            }
+            if (parsed.type === 'mac' && !this.scannedOntCache.mac) {
+                this.scannedOntCache.mac = String(parsed.value);
+            }
+            if (parsed.type === 'sn' && !this.scannedOntCache.sn) {
+                this.scannedOntCache.sn = String(parsed.value);
+            }
+
+            this.macInput = String(parsed.value);
+            this.formatDeviceIdentifierInput();
+            delete this.fieldErrors.mac_address;
+
+            if (navigator.vibrate) {
+                try {
+                    navigator.vibrate(70);
+                } catch {
+                    // Ignore vibration errors on unsupported devices.
+                }
+            }
+
+            const label = parsed.type === 'mac' ? 'MAC Address' : 'SN ONT';
+            if (parsed.warning) {
+                this.ontScanTone = 'warning';
+                this.ontScanStatus = parsed.warning;
+            } else {
+                const via = source === 'ocr' ? 'OCR foto stiker' : 'barcode/QR';
+                this.ontScanTone = 'success';
+                this.ontScanStatus = `${label} terbaca otomatis via ${via}: ${this.macInput}`;
+            }
+        },
+
+        async scanOntFromImageFile(rawFile, { fromModal = false } = {}) {
+            if (!rawFile) {
+                return false;
+            }
+
+            const mode = this.ontScanMode();
+            this.scanningOnt = true;
+            if (fromModal) {
+                this.ontScannerModalTone = 'info';
+                this.ontScannerModalStatus = 'Membaca barcode/QR dari foto stiker ONT...';
+            } else {
+                this.ontScanTone = 'info';
+                this.ontScanStatus = 'Memindai barcode/QR dari foto MAC / SN ONT...';
+            }
+
+            try {
+                // Step 1: Fast local client-side Barcode / QR decoding (works offline without OCR server).
+                let barcodeResult = null;
+                const scannerApi = await this.loadOntScanner().catch(() => null);
+                if (scannerApi && typeof scannerApi.decodeOntBarcodeFromFile === 'function') {
+                    barcodeResult = await scannerApi.decodeOntBarcodeFromFile(rawFile, mode);
+                }
+
+                if (barcodeResult && barcodeResult.ok) {
+                    this.applyOntScanResult(barcodeResult, 'barcode');
+                    if (fromModal) {
+                        this.closeOntScanner();
+                    }
+                    return true;
+                }
+
+                // Step 2: Optional OCR fallback via local RapidOCR microservice if enabled.
+                if (this.ktpOcrEnabled && this.ontScanUrl) {
+                    if (fromModal) {
+                        this.ontScannerModalStatus = 'Barcode tidak terbaca, mencoba baca teks stiker ONT (OCR)...';
+                    } else {
+                        this.ontScanStatus = 'Mencoba baca teks MAC / SN dari foto stiker ONT...';
+                    }
+
+                    const formData = new FormData();
+                    formData.append('foto_mac_ont', rawFile, rawFile.name || 'ont.jpg');
+                    formData.append('mode', mode);
+
+                    const response = await fetch(this.ontScanUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                        },
+                        body: formData,
+                    });
+
+                    const payload = await response.json().catch(() => ({}));
+                    if (response.ok && payload && payload.ok === true && payload.value) {
+                        this.applyOntScanResult(
+                            {
+                                ok: true,
+                                value: payload.value,
+                                type: payload.type || mode,
+                                mac: payload.mac || null,
+                                sn: payload.sn || null,
+                                warning: '',
+                            },
+                            'ocr'
+                        );
+                        if (fromModal) {
+                            this.closeOntScanner();
+                        }
+                        return true;
+                    }
+                }
+
+                const failMsg =
+                    barcodeResult && barcodeResult.mismatch && barcodeResult.message
+                        ? barcodeResult.message
+                        : 'Barcode / teks MAC & SN tidak terbaca dari foto. Foto lebih dekat & fokus, atau ketik manual.';
+
+                if (fromModal) {
+                    this.ontScannerModalTone = 'warning';
+                    this.ontScannerModalStatus = failMsg;
+                } else {
+                    this.ontScanTone = 'warning';
+                    this.ontScanStatus = failMsg;
+                }
+                return false;
+            } catch {
+                const errMsg = 'Gagal memindai foto stiker ONT. Silakan arahkan kamera ke barcode atau ketik manual.';
+                if (fromModal) {
+                    this.ontScannerModalTone = 'error';
+                    this.ontScannerModalStatus = errMsg;
+                } else {
+                    this.ontScanTone = 'warning';
+                    this.ontScanStatus = errMsg;
+                }
+                return false;
+            } finally {
+                this.scanningOnt = false;
+            }
+        },
+
+        async handleOntPhotoScan(event) {
+            const input = event.target;
+            const file = input.files && input.files[0] ? input.files[0] : null;
+            if (!file) {
+                return;
+            }
+
+            // Reset value so the same file can be re-selected if needed.
+            input.value = '';
+
+            // Pause live video stream while decoding the static photo.
+            this.stopOntLiveScanner();
+
+            // If photo #1 (Foto MAC/SN ONT) is still empty, auto-attach this sticker photo so technician doesn't shoot twice.
+            const macPhotoInput = document.getElementById('foto_mac_ont');
+            if (macPhotoInput && !this.photoPreviews.foto_mac_ont && window.DataTransfer) {
+                try {
+                    const compressed = await this.compressImageFile(file);
+                    const dt = new DataTransfer();
+                    dt.items.add(compressed);
+                    macPhotoInput.files = dt.files;
+                    this.photoPreviews.foto_mac_ont = URL.createObjectURL(compressed);
+                    const kb = Math.max(1, Math.round(compressed.size / 1024));
+                    this.photoMeta.foto_mac_ont = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+                    delete this.fieldErrors.foto_mac_ont;
+                } catch {
+                    // Non-fatal: still proceed with scanning the original file.
+                }
+            }
+
+            await this.scanOntFromImageFile(file, { fromModal: true });
+        },
+
         triggerKtpScan() {
             const ktpInput = document.getElementById('foto_ktp_pelanggan');
             if (ktpInput) {
@@ -536,6 +896,9 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
 
             if (fieldName === 'foto_ktp_pelanggan' && this.ktpOcrEnabled) {
                 await this.scanKtpPhoto(readyFile);
+            } else if (fieldName === 'foto_mac_ont' && !this.isValidDeviceIdentifier()) {
+                // Scan from the original uncompressed image for sharper 1D barcode lines.
+                await this.scanOntFromImageFile(file, { fromModal: false });
             }
         },
 
@@ -638,7 +1001,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             lines.push(`Alamat.      : ${this.alamat || '-'}`);
             lines.push(`SHARELOC     : ${this.shareloc || '-'}`);
             lines.push(`NO.TLP       : ${this.noTlp || '-'}`);
-            lines.push(`ODP          : ${odp ? odp.nama_odp : '-'}`);
+            lines.push(`ODP          : ${this.formattedOdpLabel()}`);
             lines.push(`PORT         : ${this.port || '-'}`);
             lines.push(`PAKET        : ${paketName}`);
             const deviceLabel = this.isUpgradeOdp() ? 'SN           ' : 'MAC          ';
@@ -655,7 +1018,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
         },
 
         handleFormSubmit(event) {
-            if (this.submitting || this.compressingCount > 0 || this.scanningKtp) {
+            if (this.submitting || this.compressingCount > 0 || this.scanningKtp || this.scanningOnt) {
                 event.preventDefault();
                 return;
             }

@@ -145,6 +145,7 @@ class ProductionHardeningTest extends TestCase
             'shareloc' => '-6.2,106.8',
             'no_tlp' => '081233334444',
             'odp_id' => $odp->id,
+            'odp_detail' => '15A',
             'port' => 3,
             'paket_id' => $paket->id,
             'mac_address' => 'ZTEGC9988776',

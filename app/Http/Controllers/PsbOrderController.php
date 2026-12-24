@@ -96,6 +96,37 @@ class PsbOrderController extends Controller
         return response()->json($result);
     }
 
+    public function scanOnt(Request $request, KtpOcrService $ktpOcrService): JsonResponse
+    {
+        if (! $ktpOcrService->isEnabled()) {
+            return response()->json([
+                'ok' => false,
+                'value' => null,
+                'type' => null,
+                'mac' => null,
+                'sn' => null,
+                'confidence' => 0.0,
+                'message' => 'Layanan OCR ONT belum diaktifkan.',
+            ], 503);
+        }
+
+        $validated = $request->validate([
+            'foto_mac_ont' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+            'mode' => ['nullable', 'in:mac,sn,auto'],
+        ], [
+            'foto_mac_ont.required' => 'Foto stiker ONT wajib dipilih untuk dipindai.',
+            'foto_mac_ont.image' => 'File foto stiker ONT harus berupa gambar (JPG, PNG, atau WEBP).',
+            'foto_mac_ont.max' => 'Ukuran foto stiker ONT maksimal 10 MB.',
+        ]);
+
+        /** @var UploadedFile $photo */
+        $photo = $request->file('foto_mac_ont');
+        $mode = (string) ($validated['mode'] ?? 'auto');
+        $result = $ktpOcrService->extractOntIdentifier($photo, $mode);
+
+        return response()->json($result);
+    }
+
     public function store(
         StorePsbOrderRequest $request,
         MikrotikProvisionerService $provisioner,
@@ -109,6 +140,7 @@ class PsbOrderController extends Controller
 
         /** @var Odp $odp */
         $odp = Odp::findOrFail((int) $validated['odp_id']);
+        $odpLabel = PsbOrder::formatOdpLabel($odp->nama_odp, (string) $validated['odp_detail']);
 
         $isUpgradeOdp = $odp->status_upgrade === 'upgrade';
         $deviceIdentifier = $isUpgradeOdp
@@ -153,6 +185,7 @@ class PsbOrderController extends Controller
                     'shareloc' => trim((string) $validated['shareloc']),
                     'no_tlp' => trim((string) $validated['no_tlp']),
                     'odp_id' => $odp->id,
+                    'odp_label' => $odpLabel,
                     'port' => (int) $validated['port'],
                     'paket_id' => (int) $validated['paket_id'],
                     'mac_address' => $deviceIdentifier,
@@ -226,7 +259,7 @@ class PsbOrderController extends Controller
             'raw_poe_ip' => $order->hasil_poe_ip,
             'nama_pelanggan' => $order->nama_pelanggan,
             'shareloc' => $order->shareloc,
-            'odp_nama' => $order->odp?->nama_odp,
+            'odp_nama' => $order->displayOdpName(),
             'port' => $order->port,
             'paket_nama' => $order->paket?->nama_paket,
             'mac_address' => $order->mac_address,

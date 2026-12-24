@@ -20,7 +20,11 @@ from typing import Any
 
 import numpy as np
 from PIL import Image, ImageOps
-from rapidocr_onnxruntime import RapidOCR
+
+try:
+    from rapidocr import RapidOCR
+except ImportError:
+    from rapidocr_onnxruntime import RapidOCR  # type: ignore[no-redef]
 
 from ktp_parser import extract_ktp_name
 
@@ -61,6 +65,22 @@ def prepare_image(image_bytes: bytes) -> Image.Image:
     return img
 
 
+def _coerce_rapidocr_rows(raw: Any) -> list[Any]:
+    """Support both rapidocr v2+ (RapidOCROutput) and legacy rapidocr_onnxruntime tuples."""
+    if raw is None:
+        return []
+    if hasattr(raw, "boxes") and hasattr(raw, "txts") and hasattr(raw, "scores"):
+        boxes = raw.boxes
+        txts = raw.txts
+        scores = raw.scores
+        if boxes is None or txts is None or scores is None:
+            return []
+        return list(zip(boxes, txts, scores))
+    if isinstance(raw, tuple) and len(raw) >= 1:
+        return raw[0] or []
+    return list(raw) if isinstance(raw, list) else []
+
+
 def scan_ktp_name_from_bytes(image_bytes: bytes) -> tuple[str | None, float]:
     img = prepare_image(image_bytes)
     engine = get_ocr_engine()
@@ -70,9 +90,9 @@ def scan_ktp_name_from_bytes(image_bytes: bytes) -> tuple[str | None, float]:
         candidate_img = img if angle == 0 else img.rotate(angle, expand=True)
         arr = np.array(candidate_img)
         with _ocr_lock:
-            result, _ = engine(arr)
+            raw_output = engine(arr)
 
-        nama, confidence = extract_ktp_name(result)
+        nama, confidence = extract_ktp_name(_coerce_rapidocr_rows(raw_output))
         if nama:
             return nama, confidence
 

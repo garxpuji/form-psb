@@ -36,6 +36,9 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/psb/create', [PsbOrderController::class, 'create'])->name('psb.create');
+    Route::post('/psb/scan-ktp', [PsbOrderController::class, 'scanKtp'])
+        ->middleware('throttle:20,1')
+        ->name('psb.scan-ktp');
     Route::post('/psb', [PsbOrderController::class, 'store'])
         ->middleware('throttle:psb-submit')
         ->name('psb.store');

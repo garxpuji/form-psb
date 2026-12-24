@@ -31,6 +31,7 @@ DESIGN.md
 /bill2.gayuh.net.id
 __pycache__/
 *.pyc
+/scripts/ktp-ocr/.venv
 /storage/app/private/google-service-account.json
 *.service-account.json
 

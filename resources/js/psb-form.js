@@ -119,6 +119,13 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
         showResultModal: Boolean(config.hasResultModal),
         resultCopyValue: config.resultCopyValue || '',
         copied: false,
+        ktpOcrEnabled: Boolean(config.ktpOcrEnabled),
+        ktpScanUrl: config.ktpScanUrl || '',
+        csrfToken: config.csrfToken || '',
+        scanningKtp: false,
+        ktpNameLocked: false,
+        ktpScanStatus: '',
+        ktpScanTone: 'info',
 
         init() {
             if (this.$refs.odpSelect && window.TomSelect) {
@@ -422,6 +429,69 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             );
         },
 
+        triggerKtpScan() {
+            const ktpInput = document.getElementById('foto_ktp_pelanggan');
+            if (ktpInput) {
+                ktpInput.click();
+            }
+        },
+
+        unlockKtpName() {
+            this.ktpNameLocked = false;
+            this.ktpScanTone = 'warning';
+            this.ktpScanStatus = 'Mode koreksi manual aktif. Pastikan ejaan nama sesuai KTP.';
+            this.$nextTick(() => {
+                document.getElementById('nama_pelanggan')?.focus();
+            });
+        },
+
+        async scanKtpPhoto(file) {
+            if (!this.ktpOcrEnabled || !this.ktpScanUrl || !file) {
+                return;
+            }
+
+            this.scanningKtp = true;
+            this.ktpScanTone = 'info';
+            this.ktpScanStatus = 'Membaca nama pelanggan dari foto KTP...';
+
+            try {
+                const formData = new FormData();
+                formData.append('foto_ktp_pelanggan', file, file.name || 'ktp.jpg');
+
+                const response = await fetch(this.ktpScanUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': this.csrfToken,
+                    },
+                    body: formData,
+                });
+
+                const payload = await response.json().catch(() => ({}));
+
+                if (response.ok && payload && payload.ok === true && payload.nama) {
+                    this.namaPelanggan = String(payload.nama);
+                    this.ktpNameLocked = true;
+                    delete this.fieldErrors.nama_pelanggan;
+                    this.ktpScanTone = 'success';
+                    this.ktpScanStatus = 'Nama terbaca otomatis dari KTP (foto KTP sudah ikut terlampir).';
+                } else {
+                    this.ktpNameLocked = false;
+                    this.ktpScanTone = 'warning';
+                    this.ktpScanStatus = (payload && payload.message)
+                        ? String(payload.message)
+                        : 'Nama tidak terbaca otomatis dari foto KTP. Silakan ketik manual atau foto ulang lebih jelas.';
+                }
+            } catch {
+                this.ktpNameLocked = false;
+                this.ktpScanTone = 'warning';
+                this.ktpScanStatus = 'Gagal menghubungi layanan scan KTP. Silakan ketik nama pelanggan secara manual.';
+            } finally {
+                this.scanningKtp = false;
+            }
+        },
+
         async handlePhotoSelect(event, fieldName) {
             const input = event.target;
             const file = input.files && input.files[0] ? input.files[0] : null;
@@ -433,14 +503,20 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             if (!file) {
                 this.photoPreviews[fieldName] = null;
                 this.photoMeta[fieldName] = '';
+                if (fieldName === 'foto_ktp_pelanggan') {
+                    this.ktpNameLocked = false;
+                    this.ktpScanStatus = '';
+                }
                 return;
             }
 
             delete this.fieldErrors[fieldName];
             this.compressingCount++;
+            let readyFile = file;
 
             try {
                 const finalFile = await this.compressImageFile(file);
+                readyFile = finalFile;
                 if (finalFile !== file && window.DataTransfer) {
                     const dt = new DataTransfer();
                     dt.items.add(finalFile);
@@ -450,11 +526,16 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                 const kb = Math.max(1, Math.round(finalFile.size / 1024));
                 this.photoMeta[fieldName] = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
             } catch {
+                readyFile = file;
                 this.photoPreviews[fieldName] = URL.createObjectURL(file);
                 const kb = Math.max(1, Math.round(file.size / 1024));
                 this.photoMeta[fieldName] = `${kb} KB`;
             } finally {
                 this.compressingCount = Math.max(0, this.compressingCount - 1);
+            }
+
+            if (fieldName === 'foto_ktp_pelanggan' && this.ktpOcrEnabled) {
+                await this.scanKtpPhoto(readyFile);
             }
         },
 
@@ -574,7 +655,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
         },
 
         handleFormSubmit(event) {
-            if (this.submitting || this.compressingCount > 0) {
+            if (this.submitting || this.compressingCount > 0 || this.scanningKtp) {
                 event.preventDefault();
                 return;
             }

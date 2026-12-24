@@ -44,6 +44,9 @@ $psbFormConfig = [
     'serverErrors' => $errors->toArray(),
     'hasResultModal' => $psbResult !== null,
     'resultCopyValue' => (string) ($psbResult['raw_poe_ip'] ?? $psbResult['hasil_poe_ip'] ?? ''),
+    'ktpOcrEnabled' => (bool) ($ktpOcrEnabled ?? false),
+    'ktpScanUrl' => route('psb.scan-ktp'),
+    'csrfToken' => csrf_token(),
 ];
 @endphp
 
@@ -168,19 +171,58 @@ $psbFormConfig = [
                             </div>
 
                             <div>
-                                <label for="nama_pelanggan" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Nama Pelanggan <span class="text-[#991B1B]">*</span>
-                                </label>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label for="nama_pelanggan" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
+                                        Nama Pelanggan <span class="text-[#991B1B]">*</span>
+                                    </label>
+                                    <div class="flex items-center gap-1.5">
+                                        <span
+                                            x-show="ktpNameLocked"
+                                            x-cloak
+                                            class="inline-flex items-center rounded border border-[#059669] bg-[#D1FAE5] px-2 py-0.5 font-mono text-[11px] font-bold text-[#065F46]">
+                                            Terbaca dari KTP
+                                        </span>
+                                        <button
+                                            x-show="ktpNameLocked"
+                                            x-cloak
+                                            type="button"
+                                            @click="unlockKtpName()"
+                                            class="inline-flex min-h-[34px] items-center rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-2.5 py-1 text-[11px] font-bold text-[#06233B] transition hover:bg-[#E0F2FE]">
+                                            Koreksi Manual
+                                        </button>
+                                        @if ($ktpOcrEnabled ?? false)
+                                        <button
+                                            type="button"
+                                            @click="triggerKtpScan()"
+                                            :disabled="scanningKtp"
+                                            class="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#005F99] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:opacity-60">
+                                            <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h3l2-2h4l2 2h3a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+                                                <circle cx="12" cy="12" r="3" />
+                                            </svg>
+                                            <span x-text="scanningKtp ? 'Memindai KTP...' : 'Scan KTP'">Scan KTP</span>
+                                        </button>
+                                        @endif
+                                    </div>
+                                </div>
                                 <input
                                     id="nama_pelanggan"
                                     name="nama_pelanggan"
                                     type="text"
                                     x-model="namaPelanggan"
+                                    :readonly="ktpNameLocked"
                                     required
                                     :aria-invalid="hasFieldError('nama_pelanggan') ? 'true' : 'false'"
-                                    placeholder="Contoh: ASTONI / NURHAIDA"
+                                    placeholder="{{ ($ktpOcrEnabled ?? false) ? 'Klik Scan KTP atau ketik nama sesuai KTP' : 'Contoh: ASTONI / NURHAIDA' }}"
                                     class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 text-sm font-semibold text-[#06233B]"
-                                    :class="hasFieldError('nama_pelanggan') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
+                                    :class="hasFieldError('nama_pelanggan') ? 'border-[#DC2626] bg-[#FEF2F2]' : (ktpNameLocked ? 'border-[#059669] bg-[#ECFDF5]' : 'border-[#4A7396] bg-white')">
+                                <p
+                                    x-show="ktpScanStatus !== ''"
+                                    x-cloak
+                                    aria-live="polite"
+                                    class="mt-1.5 text-xs font-bold"
+                                    :class="ktpScanTone === 'success' ? 'text-[#065F46]' : (ktpScanTone === 'warning' ? 'text-[#92400E]' : 'text-[#005F99]')"
+                                    x-text="ktpScanStatus"></p>
                                 <p x-show="hasFieldError('nama_pelanggan')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('nama_pelanggan')"></p>
                             </div>
 
@@ -524,7 +566,7 @@ $psbFormConfig = [
                         ['field' => 'foto_mac_ont', 'title' => '1. Foto MAC ONT', 'hint' => 'Label serial & MAC di belakang ONT'],
                         ['field' => 'foto_odp', 'title' => '2. Foto ODP', 'hint' => 'Port ODP & redaman OPM terpasang'],
                         ['field' => 'foto_kertas_registrasi', 'title' => '3. Foto Kertas Registrasi', 'hint' => 'Formulir registrasi fisik pelanggan'],
-                        ['field' => 'foto_ktp_pelanggan', 'title' => '4. Foto KTP Pelanggan', 'hint' => 'Disimpan terenkripsi privat (bukan publik)'],
+                        ['field' => 'foto_ktp_pelanggan', 'title' => '4. Foto KTP Pelanggan', 'hint' => ($ktpOcrEnabled ?? false) ? 'Otomatis scan nama & disimpan privat' : 'Disimpan terenkripsi privat (bukan publik)'],
                         ['field' => 'foto_rumah_pelanggan', 'title' => '5. Foto Rumah Pelanggan', 'hint' => 'Tampak depan rumah lokasi pasang'],
                     ];
                     @endphp
@@ -602,10 +644,10 @@ $psbFormConfig = [
                         </div>
                         <button
                             type="submit"
-                            :disabled="submitting || compressingCount > 0"
+                            :disabled="submitting || compressingCount > 0 || scanningKtp"
                             class="flex min-h-[50px] w-full shrink-0 items-center justify-center gap-2.5 rounded-xl bg-[#005F99] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
                             <svg
-                                x-show="submitting || compressingCount > 0"
+                                x-show="submitting || compressingCount > 0 || scanningKtp"
                                 x-cloak
                                 class="h-5 w-5 animate-spin text-white"
                                 xmlns="http://www.w3.org/2000/svg"
@@ -615,7 +657,7 @@ $psbFormConfig = [
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                             </svg>
-                            <span x-text="compressingCount > 0 ? 'Mengompresi Foto...' : (submitting ? 'Memproses Konfigurasi PSB...' : 'Kirim Data PSB & Buat Konfigurasi MikroTik')">
+                            <span x-text="compressingCount > 0 ? 'Mengompresi Foto...' : (scanningKtp ? 'Membaca Nama KTP...' : (submitting ? 'Memproses Konfigurasi PSB...' : 'Kirim Data PSB & Buat Konfigurasi MikroTik'))">
                                 Kirim Data PSB & Buat Konfigurasi MikroTik
                             </span>
                         </button>

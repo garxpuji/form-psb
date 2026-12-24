@@ -70,4 +70,10 @@ return [
         'timezone' => (string) env('GOOGLE_SHEETS_TIMEZONE', 'Asia/Jakarta'),
     ],
 
+    'ktp_ocr' => [
+        'enabled' => filter_var(env('KTP_OCR_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'url' => rtrim((string) env('KTP_OCR_URL', 'http://127.0.0.1:8765'), '/'),
+        'timeout' => (int) env('KTP_OCR_TIMEOUT', 15),
+    ],
+
 ];

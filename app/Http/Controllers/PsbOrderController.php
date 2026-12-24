@@ -12,6 +12,7 @@ use App\Models\PsbOrder;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\BillingTenantResolver;
+use App\Services\KtpOcrService;
 use App\Services\MikrotikProvisionerService;
 use App\Services\PsbRoutingResolver;
 use App\Services\TelegramService;
@@ -30,7 +31,8 @@ class PsbOrderController extends Controller
     public function create(
         Request $request,
         TelegramService $telegramService,
-        PsbRoutingResolver $routingResolver
+        PsbRoutingResolver $routingResolver,
+        KtpOcrService $ktpOcrService
     ): View {
         /** @var User $user */
         $user = $request->user();
@@ -64,7 +66,34 @@ class PsbOrderController extends Controller
             'pakets' => $pakets,
             'salesList' => $salesList,
             'clientRoutingConfig' => $routingResolver->clientRoutingConfig(),
+            'ktpOcrEnabled' => $ktpOcrService->isEnabled(),
         ]);
+    }
+
+    public function scanKtp(Request $request, KtpOcrService $ktpOcrService): JsonResponse
+    {
+        if (! $ktpOcrService->isEnabled()) {
+            return response()->json([
+                'ok' => false,
+                'nama' => null,
+                'confidence' => 0.0,
+                'message' => 'Layanan scan KTP belum diaktifkan.',
+            ], 503);
+        }
+
+        $request->validate([
+            'foto_ktp_pelanggan' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+        ], [
+            'foto_ktp_pelanggan.required' => 'Foto KTP wajib dipilih untuk dipindai.',
+            'foto_ktp_pelanggan.image' => 'File KTP harus berupa gambar (JPG, PNG, atau WEBP).',
+            'foto_ktp_pelanggan.max' => 'Ukuran foto KTP maksimal 10 MB.',
+        ]);
+
+        /** @var UploadedFile $photo */
+        $photo = $request->file('foto_ktp_pelanggan');
+        $result = $ktpOcrService->extractName($photo);
+
+        return response()->json($result);
     }
 
     public function store(

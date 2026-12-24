@@ -320,6 +320,61 @@ sudo systemctl enable --now cron
 
 Jadwalkan backup harian (misalnya pukul 02:30 WIB lewat cron `root`) ke penyimpanan terpisah untuk database `form_psb`, direktori `storage/app/private`, dan file `.env` (karena `APP_KEY` diperlukan untuk mendekripsi sandi router serta secret tenant billing).
 
+## 8. (Opsional) Aktifkan Scan Nama KTP Lokal (RapidOCR)
+
+Fitur ini memindai **nama pelanggan** secara otomatis dari foto KTP di HP teknisi menggunakan model PaddleOCR (ONNX) yang berjalan **100% lokal di VM** (`127.0.0.1:8765`), gratis tanpa batas kuota, dan foto KTP tidak pernah dikirim ke layanan pihak ketiga.
+
+```bash
+sudo apt install -y python3 python3-venv
+
+cd /var/www/form-psb
+python3 -m venv /var/www/form-psb/scripts/ktp-ocr/.venv
+/var/www/form-psb/scripts/ktp-ocr/.venv/bin/pip install --upgrade pip
+/var/www/form-psb/scripts/ktp-ocr/.venv/bin/pip install -r /var/www/form-psb/scripts/ktp-ocr/requirements.txt
+```
+
+Pasang unit `systemd` agar service OCR lokal selalu aktif:
+
+```bash
+sudo tee /etc/systemd/system/form-psb-ktp-ocr.service >/dev/null <<'SERVICE'
+[Unit]
+Description=Form PSB Local KTP OCR Service (RapidOCR)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/form-psb/scripts/ktp-ocr
+Environment=KTP_OCR_HOST=127.0.0.1
+Environment=KTP_OCR_PORT=8765
+ExecStart=/var/www/form-psb/scripts/ktp-ocr/.venv/bin/python /var/www/form-psb/scripts/ktp-ocr/server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+SERVICE
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now form-psb-ktp-ocr
+curl -fsS http://127.0.0.1:8765/health
+```
+
+Aktifkan di `/var/www/form-psb/.env`, lalu perbarui cache konfigurasi Laravel:
+
+```dotenv
+KTP_OCR_ENABLED=true
+KTP_OCR_URL=http://127.0.0.1:8765
+KTP_OCR_TIMEOUT=15
+```
+
+```bash
+cd /var/www/form-psb
+sudo -u www-data php artisan config:cache
+```
+
+Setelah aktif, tombol **Scan KTP** muncul di samping input **Nama Pelanggan**. Foto KTP yang dipindai otomatis terpasang juga di bagian **4. Foto KTP Pelanggan** (teknisi cukup foto 1x). Jika suatu saat service OCR sedang berhenti, formulir tetap berjalan normal dengan input nama manual.
+
 ## Pembaruan dan pemecahan masalah
 
 Sebelum pembaruan, cadangkan MariaDB, `storage/app/`, dan `.env` ke penyimpanan yang aksesnya terbatas. Uji versi yang akan dipasang dan jadwalkan waktu pemeliharaan.

@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Local HTTP microservice for Indonesian e-KTP name extraction via RapidOCR.
+
+Binds strictly to localhost (127.0.0.1) by default so customer KTP images never
+leave the VM. Exposes:
+  GET  /health   -> {"ok": true, "service": "ktp-ocr"}
+  POST /scan-ktp -> {"ok": true, "nama": "...", "confidence": 0.96}
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import logging
+import os
+import threading
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+import numpy as np
+from PIL import Image, ImageOps
+from rapidocr_onnxruntime import RapidOCR
+
+from ktp_parser import extract_ktp_name
+
+logging.basicConfig(
+    level=os.environ.get("KTP_OCR_LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
+logger = logging.getLogger("ktp-ocr")
+
+MAX_UPLOAD_BYTES = int(os.environ.get("KTP_OCR_MAX_BYTES", str(10 * 1024 * 1024)))
+MAX_IMAGE_DIM = int(os.environ.get("KTP_OCR_MAX_DIM", "1600"))
+HOST = os.environ.get("KTP_OCR_HOST", "127.0.0.1")
+PORT = int(os.environ.get("KTP_OCR_PORT", "8765"))
+
+_ocr_engine: RapidOCR | None = None
+_ocr_lock = threading.Lock()
+
+
+def get_ocr_engine() -> RapidOCR:
+    global _ocr_engine
+    if _ocr_engine is None:
+        logger.info("Initializing RapidOCR ONNX engine...")
+        _ocr_engine = RapidOCR()
+        logger.info("RapidOCR ONNX engine ready.")
+    return _ocr_engine
+
+
+def prepare_image(image_bytes: bytes) -> Image.Image:
+    img = Image.open(io.BytesIO(image_bytes))
+    img = ImageOps.exif_transpose(img)
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+
+    width, height = img.size
+    if max(width, height) > MAX_IMAGE_DIM:
+        img.thumbnail((MAX_IMAGE_DIM, MAX_IMAGE_DIM), Image.Resampling.LANCZOS)
+
+    return img
+
+
+def scan_ktp_name_from_bytes(image_bytes: bytes) -> tuple[str | None, float]:
+    img = prepare_image(image_bytes)
+    engine = get_ocr_engine()
+
+    # Try original orientation first; only try 90/270-degree fallback if sideways KTP wasn't parsed.
+    for angle in (0, 270, 90):
+        candidate_img = img if angle == 0 else img.rotate(angle, expand=True)
+        arr = np.array(candidate_img)
+        with _ocr_lock:
+            result, _ = engine(arr)
+
+        nama, confidence = extract_ktp_name(result)
+        if nama:
+            return nama, confidence
+
+    return None, 0.0
+
+
+class KtpOcrHandler(BaseHTTPRequestHandler):
+    server_version = "KtpOcrLocal/1.0"
+
+    def log_message(self, format: str, *args: Any) -> None:
+        logger.info("%s - %s", self.address_string(), format % args)
+
+    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        if self.path.rstrip("/") == "/health":
+            self._send_json(HTTPStatus.OK, {"ok": True, "service": "ktp-ocr"})
+            return
+        self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "message": "Not found"})
+
+    def do_POST(self) -> None:
+        if self.path.rstrip("/") != "/scan-ktp":
+            self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "message": "Not found"})
+            return
+
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": "Invalid Content-Length"})
+            return
+
+        if content_length <= 0:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": "Empty image payload"})
+            return
+
+        if content_length > MAX_UPLOAD_BYTES:
+            self._send_json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"ok": False, "message": "Image exceeds maximum allowed size"},
+            )
+            return
+
+        raw_body = self.rfile.read(content_length)
+
+        try:
+            nama, confidence = scan_ktp_name_from_bytes(raw_body)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("KTP OCR failed: %s", exc.__class__.__name__)
+            self._send_json(
+                HTTPStatus.UNPROCESSABLE_ENTITY,
+                {"ok": False, "nama": None, "confidence": 0.0, "message": "Gagal memproses gambar KTP."},
+            )
+            return
+
+        if not nama:
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": False,
+                    "nama": None,
+                    "confidence": 0.0,
+                    "message": "Nama tidak terbaca dari foto KTP.",
+                },
+            )
+            return
+
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "ok": True,
+                "nama": nama,
+                "confidence": confidence,
+            },
+        )
+
+
+def main() -> None:
+    # Pre-warm RapidOCR model on boot so first technician request is fast.
+    get_ocr_engine()
+    server = ThreadingHTTPServer((HOST, PORT), KtpOcrHandler)
+    logger.info("KTP OCR service listening on http://%s:%d", HOST, PORT)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

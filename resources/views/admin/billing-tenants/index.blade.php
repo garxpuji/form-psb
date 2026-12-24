@@ -32,6 +32,19 @@
                     <span class="font-mono text-sm font-extrabold">{{ $stats['unhealthy'] }}</span>
                 </a>
                 @endif
+                @if ($stats['active'] > 0)
+                <form
+                    method="POST"
+                    action="{{ route('admin.billing-tenants.test-all') }}"
+                    data-confirm="Jalankan tes koneksi ke seluruh {{ $stats['active'] }} tenant billing aktif sekarang?">
+                    @csrf
+                    <button
+                        type="submit"
+                        class="inline-flex min-h-[44px] items-center rounded-xl border-[1.5px] border-[#059669] bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#065F46] hover:bg-[#A7F3D0]">
+                        Tes Semua Koneksi ({{ $stats['active'] }})
+                    </button>
+                </form>
+                @endif
                 <button
                     type="button"
                     @click="showImport = !showImport"

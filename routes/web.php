@@ -78,6 +78,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                     ->name('routers.test-connection');
                 Route::post('/telegram-groups/test-connection', [TelegramGroupController::class, 'testConnection'])
                     ->name('telegram-groups.test-connection');
+                Route::post('/billing-tenants/test-all', [BillingTenantController::class, 'testAllConnections'])
+                    ->name('billing-tenants.test-all');
                 Route::post('/billing-tenants/{billing_tenant}/test-connection', [BillingTenantController::class, 'testConnection'])
                     ->name('billing-tenants.test-connection');
                 Route::post('/odps/test-gsheet', [OdpController::class, 'testGoogleSheets'])

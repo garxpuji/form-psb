@@ -167,6 +167,21 @@
                     </button>
                 </div>
             </form>
+
+            <div class="mt-3 flex items-center justify-end border-t border-[#E2EEF8] pt-3">
+                <form
+                    method="POST"
+                    action="{{ route('admin.billing-tenants.test-all') }}"
+                    data-confirm="Jalankan tes koneksi ke seluruh {{ $billingStats['active_tenants'] }} tenant billing aktif sekarang?">
+                    @csrf
+                    <button
+                        type="submit"
+                        @disabled($billingStats['active_tenants'] === 0)
+                        class="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#059669] bg-[#D1FAE5] px-3 py-1.5 text-xs font-bold text-[#065F46] hover:bg-[#A7F3D0] disabled:opacity-50">
+                        Tes Semua Koneksi Billing ({{ $billingStats['active_tenants'] }})
+                    </button>
+                </form>
+            </div>
         </section>
 
         {{-- 3. GOOGLE SHEETS --}}

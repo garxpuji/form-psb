@@ -9,9 +9,13 @@ use App\Models\PsbOrder;
 use App\Support\SsrfHostValidator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 class Ci3BillingClient
 {
@@ -371,6 +375,138 @@ class Ci3BillingClient
             'http_status' => $httpStatus,
             'message' => $msg,
             'data' => $data,
+        ];
+    }
+
+    /**
+     * Check health for multiple active billing tenants concurrently in small HTTP pools.
+     * Runs immediately (no queue worker required) and completes ~60 tenants in a few seconds.
+     *
+     * @param  Collection<int, BillingTenant>  $tenants
+     * @return array{healthy: int, unhealthy: int, total: int}
+     */
+    public function checkHealthBatch(Collection $tenants, bool $persistResult = true, int $chunkSize = 15): array
+    {
+        $healthy = 0;
+        $unhealthy = 0;
+        $validTenants = [];
+
+        foreach ($tenants as $tenant) {
+            $urlError = self::validateTenantUrl($tenant->base_url);
+            if ($urlError !== null) {
+                if ($persistResult) {
+                    $tenant->update([
+                        'last_health_check_at' => now(),
+                        'last_health_status' => 'unhealthy',
+                        'last_health_message' => Str::limit($urlError, 255),
+                    ]);
+                }
+                $unhealthy++;
+
+                continue;
+            }
+
+            $validTenants[] = $tenant;
+        }
+
+        $caBundle = trim((string) config('services.billing.ca_bundle', ''));
+        $verifyOption = ($caBundle !== '' && is_file($caBundle)) ? $caBundle : null;
+
+        foreach (array_chunk($validTenants, max(1, $chunkSize)) as $chunk) {
+            $timestamp = now()->timestamp;
+
+            $responses = Http::pool(function (Pool $pool) use ($chunk, $timestamp, $verifyOption): array {
+                $requests = [];
+
+                foreach ($chunk as $tenant) {
+                    $timeout = max(3, min(8, (int) ($tenant->timeout_seconds ?: config('services.billing.timeout', 10))));
+                    $signature = self::buildSignature((string) $tenant->api_secret, $timestamp, '');
+
+                    $pending = $pool->as((string) $tenant->id)
+                        ->timeout($timeout)
+                        ->connectTimeout(min($timeout, 4))
+                        ->withoutRedirecting()
+                        ->acceptJson()
+                        ->withHeaders([
+                            'X-PSB-Tenant' => $tenant->code,
+                            'X-PSB-Timestamp' => (string) $timestamp,
+                            'X-PSB-Signature' => $signature,
+                        ]);
+
+                    if ($verifyOption !== null) {
+                        $pending = $pending->withOptions(['verify' => $verifyOption]);
+                    }
+
+                    $requests[] = $pending->get($tenant->healthEndpointUrl());
+                }
+
+                return $requests;
+            });
+
+            foreach ($chunk as $tenant) {
+                $resp = $responses[(string) $tenant->id] ?? null;
+
+                if ($resp instanceof Response) {
+                    $httpStatus = $resp->status();
+                    $json = $resp->json();
+                    $data = is_array($json) ? $json : [];
+
+                    if ($httpStatus === 200 && ($data['status'] ?? false) === true) {
+                        $packages = isset($data['active_packages']) ? (int) $data['active_packages'] : null;
+                        $routers = isset($data['routers']) ? (int) $data['routers'] : null;
+                        $summary = 'Terhubung & terautentikasi';
+                        if ($packages !== null && $routers !== null) {
+                            $summary .= " ({$routers} router, {$packages} paket aktif)";
+                        }
+
+                        if ($persistResult) {
+                            $tenant->update([
+                                'last_health_check_at' => now(),
+                                'last_health_status' => 'healthy',
+                                'last_health_message' => Str::limit($summary, 255),
+                            ]);
+                        }
+                        $healthy++;
+
+                        continue;
+                    }
+
+                    $msg = trim((string) ($data['message'] ?? ''));
+                    if ($msg === '') {
+                        $msg = "Endpoint health mengembalikan HTTP {$httpStatus}.";
+                    }
+
+                    if ($persistResult) {
+                        $tenant->update([
+                            'last_health_check_at' => now(),
+                            'last_health_status' => 'unhealthy',
+                            'last_health_message' => Str::limit($msg, 255),
+                        ]);
+                    }
+                    $unhealthy++;
+
+                    continue;
+                }
+
+                $msg = ($resp instanceof Throwable)
+                    ? 'Koneksi timeout atau ditolak oleh server billing.'
+                    : 'Tidak ada respon dari server billing.';
+
+                if ($persistResult) {
+                    $tenant->update([
+                        'last_health_check_at' => now(),
+                        'last_health_status' => 'unhealthy',
+                        'last_health_message' => $msg,
+                    ]);
+                }
+                $unhealthy++;
+            }
+        }
+
+        return [
+            'healthy' => $healthy,
+            'unhealthy' => $unhealthy,
+            'total' => $tenants->count(),
         ];
     }
 

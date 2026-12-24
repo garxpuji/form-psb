@@ -125,6 +125,13 @@ textarea {
 }
 
 /* Accessible TomSelect overrides matching Ocean Design System */
+.ts-wrapper {
+    border: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
 .ts-wrapper.single .ts-control {
     background: #FFFFFF !important;
     border: 1.5px solid var(--color-border-strong, #4A7396) !important;

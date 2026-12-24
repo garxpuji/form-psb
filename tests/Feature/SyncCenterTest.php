@@ -15,6 +15,7 @@ use App\Models\PsbOrder;
 use App\Models\Router;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -168,5 +169,57 @@ class SyncCenterTest extends TestCase
             ->post(route('admin.sync.gsheets'))
             ->assertRedirect()
             ->assertSessionHas('error');
+    }
+
+    public function test_admin_can_test_all_billing_tenant_connections_concurrently(): void
+    {
+        $admin = User::factory()->create([
+            'username' => 'admin_test_all_bill',
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $tenantOk = BillingTenant::create([
+            'code' => 'bill3-ok.gayuh.net.id',
+            'name' => 'Billing OK',
+            'base_url' => 'https://bill3-ok.gayuh.net.id',
+            'endpoint_path' => '/api/psb/customers',
+            'health_path' => '/api/psb/health',
+            'api_secret' => str_repeat('b', 32),
+            'is_active' => true,
+        ]);
+
+        $tenantFail = BillingTenant::create([
+            'code' => 'bill3-fail.gayuh.net.id',
+            'name' => 'Billing Fail',
+            'base_url' => 'https://bill3-fail.gayuh.net.id',
+            'endpoint_path' => '/api/psb/customers',
+            'health_path' => '/api/psb/health',
+            'api_secret' => str_repeat('c', 32),
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            'https://bill3-ok.gayuh.net.id/api/psb/health' => Http::response([
+                'status' => true,
+                'routers' => 1,
+                'active_packages' => 9,
+            ], 200),
+            'https://bill3-fail.gayuh.net.id/api/psb/health' => Http::response([
+                'status' => false,
+                'message' => 'Signature tidak valid',
+            ], 401),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.billing-tenants.test-all'))
+            ->assertRedirect()
+            ->assertSessionHas('connection_test.successful', false);
+
+        $tenantOk->refresh();
+        $tenantFail->refresh();
+
+        $this->assertSame('healthy', $tenantOk->last_health_status);
+        $this->assertSame('unhealthy', $tenantFail->last_health_status);
     }
 }

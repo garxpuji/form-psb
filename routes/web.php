@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\Admin\RouterController;
 use App\Http\Controllers\Admin\SaleController;
 use App\Http\Controllers\Admin\SlotMonitorController;
+use App\Http\Controllers\Admin\SyncCenterController;
 use App\Http\Controllers\Admin\TelegramGroupController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
@@ -63,6 +64,14 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                 ->name('slots.sync');
 
             Route::get('/slots', [SlotMonitorController::class, 'index'])->name('slots.index');
+
+            Route::get('/sync', [SyncCenterController::class, 'index'])->name('sync.index');
+            Route::post('/sync/all', [SyncCenterController::class, 'syncAll'])->name('sync.all');
+            Route::post('/sync/mikrotik', [SyncCenterController::class, 'syncMikrotik'])->name('sync.mikrotik');
+            Route::post('/sync/billing', [SyncCenterController::class, 'syncBilling'])->name('sync.billing');
+            Route::post('/sync/gsheets', [SyncCenterController::class, 'syncGoogleSheets'])->name('sync.gsheets');
+            Route::post('/sync/gsheets-rekap', [SyncCenterController::class, 'rebuildGoogleSheetsRekap'])->name('sync.gsheets-rekap');
+            Route::post('/sync/failed-jobs', [SyncCenterController::class, 'retryFailedJobs'])->name('sync.failed-jobs');
 
             Route::middleware('throttle:12,1,connection-tests')->group(function (): void {
                 Route::post('/routers/{router}/test-connection', [RouterController::class, 'testConnection'])

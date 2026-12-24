@@ -25,6 +25,7 @@
     @php
     $navItems = [
         ['route' => 'admin.dashboard', 'label' => 'Log PSB & Retry', 'desc' => 'Antrean konfigurasi & kirim ulang', 'active' => request()->routeIs('admin.dashboard')],
+        ['route' => 'admin.sync.index', 'label' => 'Pusat Sinkronisasi', 'desc' => 'Sync MikroTik, Billing & Sheets', 'active' => request()->routeIs('admin.sync.*')],
         ['route' => 'admin.riwayat.index', 'label' => 'Riwayat & Rekap PSB', 'desc' => 'Filter periode & rekap sales', 'active' => request()->routeIs('admin.riwayat.*')],
         ['route' => 'admin.slots.index', 'label' => 'Slot Monitor IP', 'desc' => 'Ketersediaan antrean CLIENT-*', 'active' => request()->routeIs('admin.slots.*')],
         ['route' => 'admin.odps.index', 'label' => 'Master ODP', 'desc' => 'Ubah mode PPPoE atau IP Static', 'active' => request()->routeIs('admin.odps.*')],

@@ -160,7 +160,7 @@ textarea {
     border-radius: 0.5rem !important;
     color: var(--color-ink-primary, #06233B) !important;
     margin-top: 4px !important;
-    z-index: 60 !important;
+    z-index: 9999 !important;
     box-shadow: 0 12px 28px -6px rgba(7, 42, 71, 0.22) !important;
 }
 

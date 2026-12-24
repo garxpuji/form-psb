@@ -1,5 +1,6 @@
 import './bootstrap';
 import './psb-form';
+import { initLiveSearchSelects } from './live-search-select';
 import Alpine from 'alpinejs';
 import focus from '@alpinejs/focus';
 import TomSelect from 'tom-select';
@@ -22,10 +23,13 @@ document.addEventListener('submit', (event) => {
     }
 });
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-        Alpine.start();
-    });
-} else {
+const bootApp = () => {
     Alpine.start();
+    initLiveSearchSelects();
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootApp);
+} else {
+    bootApp();
 }

@@ -21,7 +21,7 @@
                 <button
                     type="button"
                     @click="activePhotoModal = null"
-                    class="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-md border border-[#3A3D49] bg-[#2A2C35] px-3 text-xs font-medium text-white hover:bg-[#343744]">
+                    class="inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-1.5 rounded-md border border-[#3A3D49] bg-[#2A2C35] px-3 text-xs font-medium text-white hover:bg-[#343744]">
                     <span>Tutup (Esc)</span>
                 </button>
             </div>
@@ -31,14 +31,13 @@
                 {{-- Left/Main Stage: Full Uncropped Photo + Controls --}}
                 <div class="noc-dark-surface flex flex-col justify-between bg-[#18191E] p-3.5 text-white sm:p-5 lg:col-span-8">
                     {{-- Photo Category Selector Pills --}}
-                    <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Pilih foto dokumentasi PSB">
+                    <div class="flex flex-wrap gap-1.5" role="group" aria-label="Pilih foto dokumentasi PSB">
                         <template x-for="(photo, idx) in activePhotoModal.photos" :key="photo.field">
                             <button
                                 type="button"
-                                role="tab"
-                                :aria-selected="activePhotoIndex === idx ? 'true' : 'false'"
+                                :aria-pressed="activePhotoIndex === idx ? 'true' : 'false'"
                                 @click="activePhotoIndex = idx; photoRotation = 0;"
-                                class="min-h-[36px] rounded-md border px-2.5 py-1 text-xs font-medium transition"
+                                class="min-h-[44px] sm:min-h-[36px] rounded-md border px-2.5 py-1 text-xs font-medium transition"
                                 :class="activePhotoIndex === idx ? 'border-[#393681] bg-[#393681] text-white' : 'border-[#2F313B] bg-[#202127] text-[#C7C9D1] hover:bg-[#2A2C35] hover:text-white'"
                                 x-text="photo.label"></button>
                         </template>
@@ -59,13 +58,13 @@
                             <button
                                 type="button"
                                 @click="activePhotoIndex = (activePhotoIndex - 1 + activePhotoModal.photos.length) % activePhotoModal.photos.length; photoRotation = 0;"
-                                class="inline-flex min-h-[38px] items-center rounded-md border border-[#3A3D49] bg-[#202127] px-3 text-xs font-medium text-white hover:bg-[#2A2C35]">
+                                class="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-md border border-[#3A3D49] bg-[#202127] px-3 text-xs font-medium text-white hover:bg-[#2A2C35]">
                                 &larr; Sebelumnya
                             </button>
                             <button
                                 type="button"
                                 @click="activePhotoIndex = (activePhotoIndex + 1) % activePhotoModal.photos.length; photoRotation = 0;"
-                                class="inline-flex min-h-[38px] items-center rounded-md border border-[#3A3D49] bg-[#202127] px-3 text-xs font-medium text-white hover:bg-[#2A2C35]">
+                                class="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-md border border-[#3A3D49] bg-[#202127] px-3 text-xs font-medium text-white hover:bg-[#2A2C35]">
                                 Berikutnya &rarr;
                             </button>
                         </div>
@@ -74,14 +73,14 @@
                             <button
                                 type="button"
                                 @click="photoRotation = (photoRotation + 90) % 360"
-                                class="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-[#3A3D49] bg-[#202127] px-3 text-xs font-medium text-white hover:bg-[#2A2C35]">
+                                class="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-md border border-[#3A3D49] bg-[#202127] px-3 text-xs font-medium text-white hover:bg-[#2A2C35]">
                                 <span>Putar 90&deg;</span>
                             </button>
                             <a
                                 :href="activePhotoModal.photos[activePhotoIndex].url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="inline-flex min-h-[38px] items-center rounded-md bg-[#393681] px-3.5 text-xs font-medium text-white hover:bg-[#2D296B]">
+                                class="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-md bg-[#393681] px-3.5 text-xs font-medium text-white hover:bg-[#2D296B]">
                                 Buka ukuran penuh
                             </a>
                         </div>
@@ -93,32 +92,32 @@
                     <div class="text-[13px] font-semibold text-[#18181B]">
                         Data pembanding verifikasi NOC
                     </div>
-                    <p class="mt-0.5 text-xs text-[#71717A]">
+                    <p class="mt-0.5 text-xs text-ink-muted">
                         Cocokkan foto KTP, stiker MAC/SN ONT, dan port ODP dengan data berikut.
                     </p>
 
                     <dl class="mt-3.5 space-y-2.5 text-xs">
                         <div class="rounded-lg border border-[#E4E4E7] bg-white p-3">
-                            <dt class="text-[#71717A]">Pelanggan &amp; kontak</dt>
+                            <dt class="text-ink-muted">Pelanggan &amp; kontak</dt>
                             <dd class="mt-0.5 text-sm font-semibold text-[#18181B]" x-text="activePhotoModal.nama_pelanggan"></dd>
                             <dd class="mt-0.5 font-mono text-[#393681]" x-text="activePhotoModal.no_tlp"></dd>
                             <dd class="mt-1 text-[#52525B]" x-text="activePhotoModal.alamat"></dd>
                         </div>
 
                         <div class="rounded-lg border border-[#E4E4E7] bg-white p-3">
-                            <dt class="text-[#71717A]" x-text="activePhotoModal.device_identifier_label || 'MAC Address & perangkat ONT'"></dt>
+                            <dt class="text-ink-muted" x-text="activePhotoModal.device_identifier_label || 'MAC Address & perangkat ONT'"></dt>
                             <dd class="mt-0.5 font-mono text-sm font-semibold text-[#18181B]" x-text="activePhotoModal.mac_address"></dd>
                             <dd class="mt-0.5 text-[#52525B]" x-text="activePhotoModal.brand_router + ' · Kabel: ' + activePhotoModal.jarak_kabel"></dd>
                         </div>
 
                         <div class="rounded-lg border border-[#E4E4E7] bg-white p-3">
-                            <dt class="text-[#71717A]">ODP, paket &amp; redaman optik</dt>
+                            <dt class="text-ink-muted">ODP, paket &amp; redaman optik</dt>
                             <dd class="mt-0.5 font-medium text-[#18181B]" x-text="activePhotoModal.odp + ' · Paket ' + activePhotoModal.paket"></dd>
                             <dd class="mt-1 font-mono text-[#18181B]" x-text="'ODP: ' + activePhotoModal.signal_odp + ' | ONT: ' + activePhotoModal.signal_ont"></dd>
                         </div>
 
                         <div class="rounded-lg border border-[#E4E4E7] bg-white p-3">
-                            <dt class="text-[#71717A]">Hasil provisioning POE / IP</dt>
+                            <dt class="text-ink-muted">Hasil provisioning POE / IP</dt>
                             <dd class="mt-0.5 break-all font-mono font-semibold text-[#15803D]" x-text="activePhotoModal.hasil_poe_ip"></dd>
                         </div>
                     </dl>

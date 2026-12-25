@@ -1,3 +1,5 @@
+import { mirrorSelectErrorState } from './live-search-select';
+
 /**
  * Mobile-first PSB Form & Telemetry Preview Alpine component.
  * Loaded cleanly via Vite to eliminate inline <script> blocks under strict CSP.
@@ -143,7 +145,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
 
         init() {
             if (this.$refs.odpSelect && window.TomSelect) {
-                new window.TomSelect(this.$refs.odpSelect, {
+                const odpTomSelect = new window.TomSelect(this.$refs.odpSelect, {
                     create: false,
                     maxOptions: null,
                     sortField: '$order',
@@ -179,6 +181,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                         this.handleOdpChange(val);
                     },
                 });
+                mirrorSelectErrorState(this.$refs.odpSelect, odpTomSelect);
             }
 
             if (this.macInput) {
@@ -291,6 +294,100 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
 
         errorList() {
             return Object.values(this.fieldErrors || {}).flat();
+        },
+
+        clearFieldError(field) {
+            if (field && this.hasFieldError(field)) {
+                delete this.fieldErrors[field];
+            }
+        },
+
+        /**
+         * Bring the error summary into view and move focus to it, because the submit
+         * button sits a full form-length below it on mobile screens.
+         */
+        revealErrors() {
+            this.$nextTick(() => {
+                const summary = document.getElementById('psb-error-summary');
+                if (!summary) {
+                    return;
+                }
+                const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                summary.focus({ preventScroll: true });
+                summary.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+            });
+        },
+
+        deviceIdentifierSubmitError() {
+            if (!this.macInput.trim()) {
+                return `${this.deviceIdentifierLabel()} wajib diisi.`;
+            }
+            if (!this.currentOdp() || this.isValidDeviceIdentifier()) {
+                return '';
+            }
+            if (this.isUpgradeOdp()) {
+                return this.cleanedSn().includes(':')
+                    ? 'ODP upgrade menggunakan Serial Number (SN) ONT, bukan MAC Address.'
+                    : 'Serial Number (SN) ONT wajib diisi (4-64 karakter) sebelum dikirim.';
+            }
+            return 'MAC Address wajib berisi tepat 12 digit heksadesimal sebelum dikirim.';
+        },
+
+        /**
+         * Catch missing or malformed input before 5 photos are uploaded over a field connection.
+         * Mirrors StorePsbOrderRequest and its 422 error shape; the server stays authoritative.
+         *
+         * @returns {Record<string, string[]>}
+         */
+        validateBeforeSubmit() {
+            const errors = {};
+            const requireText = (field, value, label) => {
+                if (!String(value ?? '').trim()) {
+                    errors[field] = [`${label} wajib diisi.`];
+                }
+            };
+
+            requireText('nama_pelanggan', this.namaPelanggan, 'Nama pelanggan');
+            requireText('no_tlp', this.noTlp, 'Nomor WhatsApp');
+            requireText('alamat', this.alamat, 'Alamat pemasangan');
+            requireText('shareloc', this.shareloc, 'Lokasi GPS / Shareloc');
+
+            if (!this.selectedOdpId) {
+                errors.odp_id = ['Prefix ODP wajib dipilih.'];
+            }
+            requireText('odp_detail', this.odpDetail, 'Detail ODP');
+
+            const port = String(this.port ?? '').trim();
+            if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 32) {
+                errors.port = ['Port wajib berupa angka 1 sampai 32.'];
+            }
+            if (!this.selectedPaketId) {
+                errors.paket_id = ['Paket internet wajib dipilih.'];
+            }
+
+            const deviceError = this.deviceIdentifierSubmitError();
+            if (deviceError) {
+                errors.mac_address = [deviceError];
+            }
+            requireText('brand_router', this.brandRouter, 'Merek router / ONT');
+            requireText('jarak_kabel', this.jarakKabel, 'Panjang kabel dropcore');
+            requireText('signal_odp', this.signalOdp, 'Redaman ODP');
+            requireText('signal_ont', this.signalOnt, 'Redaman ONT');
+
+            const photoLabels = {
+                foto_mac_ont: this.photo1Title().replace(/^1\.\s*/, ''),
+                foto_odp: 'Foto ODP',
+                foto_kertas_registrasi: 'Foto kertas registrasi',
+                foto_ktp_pelanggan: 'Foto KTP pelanggan',
+                foto_rumah_pelanggan: 'Foto rumah pelanggan',
+            };
+            Object.entries(photoLabels).forEach(([field, label]) => {
+                if (!this.photoPreviews[field]) {
+                    errors[field] = [`${label} wajib dilampirkan.`];
+                }
+            });
+
+            return errors;
         },
 
         currentOdp() {
@@ -462,6 +559,12 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                 return {
                     label: 'Batas Wajar',
                     classes: 'border-[#FDE68A] bg-[#FEFCE8] text-[#A16207]',
+                };
+            }
+            if (num > -8) {
+                return {
+                    label: 'Sinyal Terlalu Kuat',
+                    classes: 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]',
                 };
             }
             return {
@@ -1022,16 +1125,12 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                 return;
             }
 
-            if (this.currentOdp() && !this.isValidDeviceIdentifier()) {
+            const clientErrors = this.validateBeforeSubmit();
+            if (Object.keys(clientErrors).length > 0) {
                 event.preventDefault();
-                if (this.isUpgradeOdp()) {
-                    this.macError = this.cleanedSn().includes(':')
-                        ? 'ODP upgrade menggunakan Serial Number (SN) ONT, bukan MAC Address.'
-                        : 'Serial Number (SN) ONT wajib diisi (4-64 karakter) sebelum dikirim.';
-                } else {
-                    this.macError = 'MAC Address wajib berisi tepat 12 digit heksadesimal sebelum dikirim.';
-                }
-                document.getElementById('mac_address')?.focus();
+                this.macError = '';
+                this.fieldErrors = clientErrors;
+                this.revealErrors();
                 return;
             }
 
@@ -1080,9 +1179,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                     try {
                         const payload = JSON.parse(xhr.responseText);
                         this.fieldErrors = payload.errors || {};
-                        this.$nextTick(() => {
-                            document.getElementById('psb-error-summary')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        });
+                        this.revealErrors();
                         return;
                     } catch {
                         // Fall through
@@ -1092,6 +1189,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                 this.fieldErrors = {
                     general: [`Gagal mengirim data PSB (Status ${xhr.status}). Periksa koneksi internet Anda lalu coba lagi.`],
                 };
+                this.revealErrors();
             };
 
             xhr.onerror = () => {
@@ -1100,6 +1198,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                 this.fieldErrors = {
                     general: ['Koneksi jaringan terputus saat mengunggah. Foto Anda masih tersimpan di halaman ini, silakan tekan Kirim kembali.'],
                 };
+                this.revealErrors();
             };
 
             xhr.send(formData);

@@ -42,6 +42,7 @@
 
             <form method="POST" action="{{ route('admin.sales.store') }}" class="space-y-3.5 p-4">
                 @csrf
+                <input type="hidden" name="_form" value="create">
                 <div>
                     <label for="nama_sales" class="gn-label">Nama sales</label>
                     <input
@@ -99,7 +100,7 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar sales</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">{{ $salesList->count() }} sales</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ $salesList->count() }} sales</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -142,7 +143,7 @@
                                     @else
                                         <span class="font-medium text-[#18181B]">{{ $sale->ipRouter?->nama_router ?? '-' }}</span>
                                         @if ($sale->ipRouter?->ip_host)
-                                            <span class="font-mono text-[#71717A]">({{ $sale->ipRouter->ip_host }})</span>
+                                            <span class="font-mono text-ink-muted">({{ $sale->ipRouter->ip_host }})</span>
                                         @endif
                                     @endif
                                 </td>
@@ -155,6 +156,7 @@
                                     <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
                                             type="button"
+                                            data-opens-form="edit-{{ $sale->id }}"
                                             @click="editingSale = @js($sale)"
                                             class="gn-btn gn-btn-secondary gn-btn-sm">
                                             Edit
@@ -177,7 +179,7 @@
                             <tr class="gn-empty-row">
                                 <td colspan="6" class="px-6 py-12 text-center">
                                     <div class="text-sm font-medium text-[#18181B]">Belum ada data sales terdaftar</div>
-                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                    <p class="mt-1 text-[13px] text-ink-muted">
                                         Tambahkan kode sales melalui formulir di samping.
                                     </p>
                                 </td>
@@ -207,7 +209,7 @@
                         type="button"
                         @click="editingSale = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -215,6 +217,7 @@
                 <form method="POST" :action="'/admin/sales/' + editingSale.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingSale.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_nama_sales" class="gn-label">Nama sales</label>

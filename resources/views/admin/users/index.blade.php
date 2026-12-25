@@ -23,6 +23,7 @@
 
             <form method="POST" action="{{ route('admin.users.store') }}" class="space-y-3.5 p-4">
                 @csrf
+                <input type="hidden" name="_form" value="create">
                 <div>
                     <label for="user_name" class="gn-label">Nama tampilan teknisi</label>
                     <input
@@ -84,15 +85,15 @@
                     </div>
                 </div>
 
-                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                    <label for="create_user_is_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                    <label for="create_user_is_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                         <input
                             id="create_user_is_active"
                             type="checkbox"
                             name="is_active"
                             value="1"
                             checked
-                            class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                            class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                         <span>Akun aktif (dapat login)</span>
                     </label>
                 </div>
@@ -108,7 +109,7 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar pengguna</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">{{ $users->count() }} akun</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ $users->count() }} akun</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -163,6 +164,7 @@
                                     <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
                                             type="button"
+                                            data-opens-form="edit-{{ $u->id }}"
                                             @click="editingUser = @js([
                                                 'id' => $u->id,
                                                 'name' => $u->name,
@@ -194,7 +196,7 @@
                             <tr class="gn-empty-row">
                                 <td colspan="6" class="px-6 py-12 text-center">
                                     <div class="text-sm font-medium text-[#18181B]">Belum ada pengguna terdaftar</div>
-                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                    <p class="mt-1 text-[13px] text-ink-muted">
                                         Tambahkan akun baru menggunakan formulir di samping.
                                     </p>
                                 </td>
@@ -224,7 +226,7 @@
                         type="button"
                         @click="editingUser = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -232,6 +234,7 @@
                 <form method="POST" :action="'/admin/users/' + editingUser.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingUser.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_user_name" class="gn-label">Nama tampilan</label>
@@ -300,15 +303,15 @@
                             </select>
                         </div>
 
-                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                            <label for="edit_user_is_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                            <label for="edit_user_is_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                                 <input
                                     id="edit_user_is_active"
                                     type="checkbox"
                                     name="is_active"
                                     value="1"
                                     x-model="editingUser.is_active"
-                                    class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                                    class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                                 <span>Akun aktif</span>
                             </label>
                         </div>

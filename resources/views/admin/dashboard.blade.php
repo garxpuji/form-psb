@@ -108,7 +108,7 @@
                     <div class="mt-1 font-mono text-2xl font-semibold leading-none tracking-tight tabular-nums {{ $tab['countClass'] }}">
                         {{ $tab['count'] }}
                     </div>
-                    <div class="mt-1.5 truncate text-[11px] text-[#71717A]">{{ $tab['caption'] }}</div>
+                    <div class="mt-1.5 truncate text-[11px] text-ink-muted">{{ $tab['caption'] }}</div>
                 </div>
                 <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg {{ $tab['iconWrap'] }}" aria-hidden="true">
                     <x-gn-icon :name="$tab['icon']" class="h-[19px] w-[19px]" />
@@ -125,7 +125,7 @@
 
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <div class="relative min-w-[200px] max-w-[340px] flex-1">
-                <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#71717A]">
+                <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted">
                     <x-gn-icon name="search" class="h-[15px] w-[15px]" />
                 </span>
                 <input
@@ -204,7 +204,7 @@
             @endif
         </div>
 
-        <div class="text-xs tabular-nums text-[#71717A]">
+        <div class="text-xs tabular-nums text-ink-muted">
             @if ($orders->total() > 0)
             Menampilkan {{ $orders->firstItem() }}–{{ $orders->lastItem() }} dari {{ $orders->total() }} data
             @else
@@ -280,7 +280,7 @@
                         class="cursor-pointer transition">
                         <td class="px-3.5 py-2.5">
                             <div class="text-sm font-medium text-[#18181B]">{{ $order->nama_pelanggan }}</div>
-                            <div class="mt-0.5 font-mono text-xs text-[#71717A]">
+                            <div class="mt-0.5 font-mono text-xs text-ink-muted">
                                 #{{ $order->id }} &middot; {{ $order->created_at?->format('d/m H:i') }} &middot; {{ $order->nama_teknisi }}
                             </div>
                         </td>
@@ -300,7 +300,7 @@
                             @else
                             <div class="text-xs font-medium text-[#B91C1C]">Gagal auto-config</div>
                             @endif
-                            <div class="mt-0.5 truncate font-mono text-xs text-[#71717A]">
+                            <div class="mt-0.5 truncate font-mono text-xs text-ink-muted">
                                 {{ $order->deviceIdentifierLabel() }}: {{ $order->mac_address }}
                             </div>
                             @if ($order->error_log)
@@ -318,9 +318,9 @@
                             @if ($order->status_sync === 'success')
                                 <x-gn-status :status="$order->billing_status ?? 'pending'" />
                                 @if ($order->billing_status === 'success' && $order->billing_customer_id)
-                                <div class="mt-0.5 font-mono text-xs text-[#71717A]">{{ $order->billing_customer_id }}</div>
+                                <div class="mt-0.5 font-mono text-xs text-ink-muted">{{ $order->billing_customer_id }}</div>
                                 @elseif ($order->billingTenant)
-                                <div class="mt-0.5 font-mono text-xs text-[#71717A]">{{ $order->billingTenant->code }}</div>
+                                <div class="mt-0.5 font-mono text-xs text-ink-muted">{{ $order->billingTenant->code }}</div>
                                 @endif
                             @else
                                 <x-gn-status status="pending" />
@@ -334,7 +334,7 @@
                                     :status="$order->gsheet_status ?? 'skipped'"
                                     :label="$order->gsheet_status === 'success' ? 'OK' : null" />
                                 @if ($order->gsheet_status === 'success' && $order->gsheet_tab_name)
-                                <div class="mt-0.5 font-mono text-xs text-[#71717A]">{{ $order->gsheet_tab_name }}</div>
+                                <div class="mt-0.5 font-mono text-xs text-ink-muted">{{ $order->gsheet_tab_name }}</div>
                                 @endif
                             @else
                                 <x-gn-status status="pending" />
@@ -349,7 +349,7 @@
                                     @csrf
                                     <button
                                         type="submit"
-                                        class="inline-flex min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] transition hover:bg-[#FEE2E2]">
+                                        class="inline-flex min-h-[44px] sm:min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] transition hover:bg-[#FEE2E2]">
                                         Retry
                                     </button>
                                 </form>
@@ -358,7 +358,7 @@
                                     @csrf
                                     <button
                                         type="submit"
-                                        class="inline-flex min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] transition hover:bg-[#FEE2E2]">
+                                        class="inline-flex min-h-[44px] sm:min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] transition hover:bg-[#FEE2E2]">
                                         Retry billing
                                     </button>
                                 </form>
@@ -367,7 +367,7 @@
                                     @csrf
                                     <button
                                         type="submit"
-                                        class="inline-flex min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] transition hover:bg-[#FEE2E2]">
+                                        class="inline-flex min-h-[44px] sm:min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] transition hover:bg-[#FEE2E2]">
                                         Retry sheet
                                     </button>
                                 </form>
@@ -376,7 +376,7 @@
                                 <button
                                     type="button"
                                     @click="openOrderDetail(@js($detailPayload))"
-                                    class="inline-flex min-h-[30px] items-center rounded-md px-2.5 text-xs font-medium text-[#52525B] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                                    class="inline-flex min-h-[44px] sm:min-h-[30px] items-center rounded-md px-2.5 text-xs font-medium text-[#52525B] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                                     Detail
                                 </button>
                             </div>
@@ -388,13 +388,13 @@
                             <div class="text-sm font-medium text-[#18181B]">
                                 Tidak ada log pemasangan yang cocok
                             </div>
-                            <p class="mt-1 text-[13px] text-[#71717A]">
+                            <p class="mt-1 text-[13px] text-ink-muted">
                                 Ubah kata kunci pencarian, reset filter, atau tambah pemasangan melalui formulir teknisi.
                             </p>
                             <div class="mt-4">
                                 <a
                                     href="{{ route('psb.create') }}"
-                                    class="inline-flex min-h-[38px] items-center rounded-md bg-[#393681] px-4 text-[13px] font-medium text-white hover:bg-[#2D296B]">
+                                    class="inline-flex min-h-[44px] sm:min-h-[38px] items-center rounded-md bg-[#393681] px-4 text-[13px] font-medium text-white hover:bg-[#2D296B]">
                                     Buka Form PSB
                                 </a>
                             </div>
@@ -453,7 +453,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="text-sm font-medium text-[#18181B]">{{ $order->nama_pelanggan }}</div>
-                        <div class="mt-0.5 font-mono text-xs text-[#71717A]">
+                        <div class="mt-0.5 font-mono text-xs text-ink-muted">
                             #{{ $order->id }} &middot; {{ $order->displayOdpName() }}/P{{ $order->port }} &middot; {{ $order->created_at?->format('d/m H:i') }}
                         </div>
                     </div>
@@ -464,7 +464,7 @@
                             @csrf
                             <button
                                 type="submit"
-                                class="inline-flex min-h-[34px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C]">
+                                class="inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C]">
                                 Retry
                             </button>
                         </form>
@@ -473,7 +473,7 @@
                         <button
                             type="button"
                             @click="openOrderDetail(@js($detailPayload))"
-                            class="inline-flex min-h-[34px] items-center rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B]">
+                            class="inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B]">
                             Detail
                         </button>
                     </div>
@@ -481,16 +481,16 @@
 
                 <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
                     <span class="inline-flex items-center gap-1">
-                        <span class="text-[#71717A]">MT:</span>
+                        <span class="text-ink-muted">MT:</span>
                         <x-gn-status :status="$order->status_sync" />
                     </span>
                     <span class="inline-flex items-center gap-1">
-                        <span class="text-[#71717A]">Billing:</span>
+                        <span class="text-ink-muted">Billing:</span>
                         <x-gn-status :status="$order->status_sync === 'success' ? ($order->billing_status ?? 'pending') : 'pending'" />
                     </span>
                     @if ($showSheetsColumn)
                     <span class="inline-flex items-center gap-1">
-                        <span class="text-[#71717A]">Sheets:</span>
+                        <span class="text-ink-muted">Sheets:</span>
                         <x-gn-status
                             :status="$order->status_sync === 'success' ? ($order->gsheet_status ?? 'skipped') : 'pending'"
                             :label="($order->status_sync === 'success' && $order->gsheet_status === 'success') ? 'OK' : null" />
@@ -501,7 +501,7 @@
             @empty
             <div class="px-4 py-10 text-center">
                 <div class="text-sm font-medium text-[#18181B]">Tidak ada log pemasangan yang cocok</div>
-                <p class="mt-1 text-xs text-[#71717A]">Ubah filter di atas atau buat input PSB baru.</p>
+                <p class="mt-1 text-xs text-ink-muted">Ubah filter di atas atau buat input PSB baru.</p>
             </div>
             @endforelse
         </div>
@@ -522,7 +522,7 @@
             </div>
             <a href="{{ route('admin.slots.index') }}" class="gn-btn gn-btn-secondary gn-btn-sm">
                 <span>Semua slot</span>
-                <x-gn-icon name="arrow-right" class="h-3.5 w-3.5 text-[#71717A]" />
+                <x-gn-icon name="arrow-right" class="h-3.5 w-3.5 text-ink-muted" />
             </a>
         </div>
 
@@ -552,7 +552,7 @@
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
                         <div class="truncate text-[13px] font-semibold text-[#18181B]">{{ $router->nama_router }}</div>
-                        <div class="mt-0.5 truncate font-mono text-xs text-[#71717A]">
+                        <div class="mt-0.5 truncate font-mono text-xs text-ink-muted">
                             {{ $router->ip_host }}@if ($router->sales->isNotEmpty()) &middot; {{ $router->sales->pluck('kode_sales_ip')->join(', ') }}@endif
                         </div>
                     </div>
@@ -584,7 +584,7 @@
                 </div>
             </div>
             @empty
-            <div class="gn-panel p-4 text-[13px] text-[#71717A] sm:col-span-2 lg:col-span-3">
+            <div class="gn-panel p-4 text-[13px] text-ink-muted sm:col-span-2 lg:col-span-3">
                 Belum ada router distribusi terdaftar. Tambahkan melalui menu Master data &rarr; Router.
             </div>
             @endforelse
@@ -607,13 +607,13 @@
                 <div class="flex items-start justify-between gap-3 border-b border-[#E4E4E7] px-5 py-4">
                     <div class="min-w-0">
                         <h2 id="noc-detail-title" class="truncate text-[17px] font-semibold text-[#18181B]" x-text="activeOrderDetail.nama_pelanggan"></h2>
-                        <div class="mt-0.5 font-mono text-xs text-[#71717A]" x-text="'#' + activeOrderDetail.id + ' · ' + activeOrderDetail.created_at + ' · ' + activeOrderDetail.nama_teknisi"></div>
+                        <div class="mt-0.5 font-mono text-xs text-ink-muted" x-text="'#' + activeOrderDetail.id + ' · ' + activeOrderDetail.created_at + ' · ' + activeOrderDetail.nama_teknisi"></div>
                     </div>
                     <button
                         type="button"
                         @click="closeOrderDetail()"
                         aria-label="Tutup panel detail"
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-[18px] w-[18px]" />
                     </button>
                 </div>
@@ -635,14 +635,14 @@
                                         </span>
                                     </div>
                                     <p x-show="activeOrderDetail.error_log" x-cloak class="mt-1 break-words font-mono text-xs text-[#B91C1C]" x-text="activeOrderDetail.error_log"></p>
-                                    <p x-show="!activeOrderDetail.error_log && activeOrderDetail.hasil_poe_ip" x-cloak class="mt-1 break-all font-mono text-xs text-[#71717A]" x-text="activeOrderDetail.hasil_poe_ip"></p>
+                                    <p x-show="!activeOrderDetail.error_log && activeOrderDetail.hasil_poe_ip" x-cloak class="mt-1 break-all font-mono text-xs text-ink-muted" x-text="activeOrderDetail.hasil_poe_ip"></p>
                                 </div>
                                 <template x-if="activeOrderDetail.status_sync !== 'success'">
                                     <form method="POST" :action="activeOrderDetail.retry_mt_url" class="shrink-0">
                                         @csrf
                                         <button
                                             type="submit"
-                                            class="inline-flex min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEE2E2]">
+                                            class="inline-flex min-h-[44px] sm:min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEE2E2]">
                                             Retry
                                         </button>
                                     </form>
@@ -667,7 +667,7 @@
                                     <p
                                         x-show="!activeOrderDetail.billing_error_log && (activeOrderDetail.billing_customer_id || activeOrderDetail.billing_tenant)"
                                         x-cloak
-                                        class="mt-1 font-mono text-xs text-[#71717A]"
+                                        class="mt-1 font-mono text-xs text-ink-muted"
                                         x-text="[activeOrderDetail.billing_tenant, activeOrderDetail.billing_customer_id].filter(Boolean).join(' · ')"></p>
                                 </div>
                                 <template x-if="activeOrderDetail.status_sync === 'success' && activeOrderDetail.billing_status !== 'success'">
@@ -675,7 +675,7 @@
                                         @csrf
                                         <button
                                             type="submit"
-                                            class="inline-flex min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEE2E2]">
+                                            class="inline-flex min-h-[44px] sm:min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEE2E2]">
                                             Retry
                                         </button>
                                     </form>
@@ -698,14 +698,14 @@
                                             </span>
                                         </div>
                                         <p x-show="activeOrderDetail.gsheet_error_log" x-cloak class="mt-1 break-words font-mono text-xs text-[#B91C1C]" x-text="activeOrderDetail.gsheet_error_log"></p>
-                                        <p x-show="!activeOrderDetail.gsheet_error_log && activeOrderDetail.gsheet_tab_name" x-cloak class="mt-1 font-mono text-xs text-[#71717A]" x-text="'Tab: ' + activeOrderDetail.gsheet_tab_name"></p>
+                                        <p x-show="!activeOrderDetail.gsheet_error_log && activeOrderDetail.gsheet_tab_name" x-cloak class="mt-1 font-mono text-xs text-ink-muted" x-text="'Tab: ' + activeOrderDetail.gsheet_tab_name"></p>
                                     </div>
                                     <template x-if="activeOrderDetail.status_sync === 'success' && activeOrderDetail.gsheet_enabled && activeOrderDetail.gsheet_status !== 'success'">
                                         <form method="POST" :action="activeOrderDetail.retry_gsheet_url" class="shrink-0">
                                             @csrf
                                             <button
                                                 type="submit"
-                                                class="inline-flex min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEE2E2]">
+                                                class="inline-flex min-h-[44px] sm:min-h-[30px] items-center rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs font-medium text-[#B91C1C] hover:bg-[#FEE2E2]">
                                                 Retry
                                             </button>
                                         </form>
@@ -719,53 +719,55 @@
                     <div>
                         <h3 class="mb-2.5 text-[13px] font-semibold text-[#18181B]">Parameter jaringan &amp; pelanggan</h3>
                         <dl class="grid grid-cols-[112px_1fr] gap-x-3 gap-y-2 text-[13px]">
-                            <dt class="text-[#71717A]">ODP / Port</dt>
+                            <dt class="text-ink-muted">ODP / Port</dt>
                             <dd class="font-mono text-[#18181B]" x-text="activeOrderDetail.odp + ' / Port ' + activeOrderDetail.port"></dd>
 
-                            <dt class="text-[#71717A]">Paket</dt>
+                            <dt class="text-ink-muted">Paket</dt>
                             <dd class="text-[#18181B]" x-text="activeOrderDetail.paket + ' (' + activeOrderDetail.tipe_koneksi + ')'"></dd>
 
-                            <dt class="text-[#71717A]">POE / IP</dt>
+                            <dt class="text-ink-muted">POE / IP</dt>
                             <dd class="flex items-center justify-between gap-2 font-mono text-[#18181B]">
                                 <span class="break-all" x-text="activeOrderDetail.hasil_poe_ip || 'Belum terkonfigurasi'"></span>
                                 <button
                                     x-show="activeOrderDetail.hasil_poe_ip"
                                     type="button"
                                     @click="copyValue(activeOrderDetail.hasil_poe_ip, 'poe')"
-                                    class="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]"
+                                    :aria-label="copiedField === 'poe' ? 'Tersalin: POE / IP' : 'Salin POE / IP'"
+                                    class="inline-flex min-h-[44px] shrink-0 items-center rounded px-2.5 py-0.5 text-xs sm:min-h-0 sm:px-1.5 font-medium text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]"
                                     x-text="copiedField === 'poe' ? 'Tersalin' : 'Salin'"></button>
                             </dd>
 
                             <template x-if="activeOrderDetail.queue_name">
-                                <dt class="text-[#71717A]">Queue</dt>
+                                <dt class="text-ink-muted">Queue</dt>
                             </template>
                             <template x-if="activeOrderDetail.queue_name">
                                 <dd class="break-all font-mono text-[#18181B]" x-text="activeOrderDetail.queue_name"></dd>
                             </template>
 
-                            <dt class="text-[#71717A]" x-text="activeOrderDetail.device_label + ' ONT'"></dt>
+                            <dt class="text-ink-muted" x-text="activeOrderDetail.device_label + ' ONT'"></dt>
                             <dd class="flex items-center justify-between gap-2 font-mono text-[#18181B]">
                                 <span class="break-all" x-text="activeOrderDetail.mac_address"></span>
                                 <button
                                     type="button"
                                     @click="copyValue(activeOrderDetail.mac_address, 'mac')"
-                                    class="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]"
+                                    :aria-label="(copiedField === 'mac' ? 'Tersalin: ' : 'Salin ') + activeOrderDetail.device_label + ' ONT'"
+                                    class="inline-flex min-h-[44px] shrink-0 items-center rounded px-2.5 py-0.5 text-xs sm:min-h-0 sm:px-1.5 font-medium text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]"
                                     x-text="copiedField === 'mac' ? 'Tersalin' : 'Salin'"></button>
                             </dd>
 
-                            <dt class="text-[#71717A]">Perangkat</dt>
+                            <dt class="text-ink-muted">Perangkat</dt>
                             <dd class="text-[#18181B]" x-text="activeOrderDetail.brand_router + ' · Kabel ' + activeOrderDetail.jarak_kabel"></dd>
 
-                            <dt class="text-[#71717A]">Redaman</dt>
+                            <dt class="text-ink-muted">Redaman</dt>
                             <dd class="font-mono text-[#18181B]" x-text="'ODP ' + activeOrderDetail.signal_odp + ' / ONT ' + activeOrderDetail.signal_ont"></dd>
 
-                            <dt class="text-[#71717A]">Sales</dt>
+                            <dt class="text-ink-muted">Sales</dt>
                             <dd class="text-[#18181B]" x-text="activeOrderDetail.sales_kode"></dd>
 
-                            <dt class="text-[#71717A]">No. WA</dt>
+                            <dt class="text-ink-muted">No. WA</dt>
                             <dd class="font-mono text-[#18181B]" x-text="activeOrderDetail.no_tlp"></dd>
 
-                            <dt class="text-[#71717A]">Alamat</dt>
+                            <dt class="text-ink-muted">Alamat</dt>
                             <dd class="break-words text-[#18181B]" x-text="activeOrderDetail.alamat"></dd>
                         </dl>
 
@@ -775,7 +777,7 @@
                                     :href="activeOrderDetail.shareloc_url"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    class="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                                    class="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
                                     <x-gn-icon name="pin" class="h-3.5 w-3.5 text-[#393681]" />
                                     <span>Buka Shareloc Maps</span>
                                 </a>
@@ -783,14 +785,14 @@
                         </template>
                     </div>
 
-                    {{-- 3. Private 5-Photo Documentation Inspector Trigger --}}
+                    {{-- 3. 5-Photo Documentation Inspector Trigger --}}
                     <div>
                         <div class="mb-2.5 flex items-center justify-between gap-2">
-                            <h3 class="text-[13px] font-semibold text-[#18181B]">Dokumentasi privat (5 foto)</h3>
+                            <h3 class="text-[13px] font-semibold text-[#18181B]">Dokumentasi (5 foto)</h3>
                             <button
                                 type="button"
                                 @click="openPhotos(activeOrderDetail.photo_payload, 0)"
-                                class="text-xs font-medium text-[#393681] hover:underline">
+                                class="inline-flex min-h-[44px] items-center text-xs font-medium text-[#393681] hover:underline sm:min-h-0">
                                 Buka inspektor
                             </button>
                         </div>

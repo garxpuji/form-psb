@@ -1,6 +1,7 @@
 import './bootstrap';
 import './psb-form';
 import './noc-shell';
+import { applyAdminFormErrors } from './admin-form-errors';
 import { initLiveSearchSelects } from './live-search-select';
 import Alpine from 'alpinejs';
 import focus from '@alpinejs/focus';
@@ -27,6 +28,7 @@ document.addEventListener('submit', (event) => {
 const bootApp = () => {
     Alpine.start();
     initLiveSearchSelects();
+    applyAdminFormErrors(Alpine);
 };
 
 if (document.readyState === 'loading') {

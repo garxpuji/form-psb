@@ -112,7 +112,7 @@ window.nocDashboardApp = function nocDashboardApp() {
             if (status === 'failed') return 'text-[#B91C1C]';
             if (status === 'pending') return 'text-[#A16207]';
             if (status === 'unmatched') return 'text-[#52525B]';
-            return 'text-[#71717A]';
+            return 'text-ink-muted';
         },
 
         statusLabel(status, kind = 'default') {

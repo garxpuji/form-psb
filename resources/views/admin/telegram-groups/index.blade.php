@@ -23,6 +23,7 @@
 
             <form method="POST" action="{{ route('admin.telegram-groups.store') }}" class="space-y-3.5 p-4">
                 @csrf
+                <input type="hidden" name="_form" value="create">
                 <div>
                     <label for="nama_grup" class="gn-label">Nama grup</label>
                     <input
@@ -55,14 +56,14 @@
                         class="gn-input mt-1 font-mono tabular-nums">
                 </div>
 
-                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                    <label for="create_is_all_team" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                    <label for="create_is_all_team" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                         <input
                             id="create_is_all_team"
                             type="checkbox"
                             name="is_all_team"
                             value="1"
-                            class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                            class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                         <span>Jadikan grup utama ALL TEAM PSB</span>
                     </label>
                 </div>
@@ -78,7 +79,7 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar grup Telegram</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">{{ $groups->count() }} grup</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ $groups->count() }} grup</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -124,14 +125,14 @@
                                     <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
                                             type="button"
+                                            data-opens-form="edit-{{ $group->id }}"
                                             @click="editingGroup = @js($group)"
                                             class="gn-btn gn-btn-secondary gn-btn-sm">
                                             Edit
                                         </button>
                                         <x-noc.connection-test
                                             :action="route('admin.telegram-groups.test-connection')"
-                                            label="Tes Koneksi Bot"
-                                            variant="compact" />
+                                            label="Tes Koneksi Bot" />
                                         @if (! $group->is_all_team)
                                             <form
                                                 method="POST"
@@ -152,7 +153,7 @@
                             <tr class="gn-empty-row">
                                 <td colspan="6" class="px-6 py-12 text-center">
                                     <div class="text-sm font-medium text-[#18181B]">Belum ada grup Telegram terdaftar</div>
-                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                    <p class="mt-1 text-[13px] text-ink-muted">
                                         Tambahkan grup menggunakan formulir di samping.
                                     </p>
                                 </td>
@@ -182,7 +183,7 @@
                         type="button"
                         @click="editingGroup = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -190,6 +191,7 @@
                 <form method="POST" :action="'/admin/telegram-groups/' + editingGroup.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingGroup.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_nama_grup" class="gn-label">Nama grup</label>
@@ -223,15 +225,15 @@
                                 class="gn-input mt-1 font-mono tabular-nums">
                         </div>
 
-                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                            <label for="edit_is_all_team" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                            <label for="edit_is_all_team" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                                 <input
                                     id="edit_is_all_team"
                                     type="checkbox"
                                     name="is_all_team"
                                     value="1"
                                     x-model="editingGroup.is_all_team"
-                                    class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                                    class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                                 <span>Grup utama ALL TEAM PSB</span>
                             </label>
                         </div>

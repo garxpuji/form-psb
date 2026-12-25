@@ -45,6 +45,7 @@
                     <button
                         type="button"
                         @click="showImport = !showImport"
+                        data-opens-form="import"
                         :aria-expanded="showImport"
                         class="gn-btn gn-btn-hero-primary">
                         <x-gn-icon name="plus" class="h-4 w-4" />
@@ -63,7 +64,7 @@
                     <a
                         href="{{ $tab['url'] }}"
                         @if ($isActive) aria-current="page" @endif
-                        class="relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-2.5 text-[13px] transition {{ $isActive ? 'font-semibold text-[#18181B]' : 'font-medium text-[#52525B] hover:text-[#18181B]' }}">
+                        class="relative inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap py-2.5 sm:min-h-0 text-[13px] transition {{ $isActive ? 'font-semibold text-[#18181B]' : 'font-medium text-[#52525B] hover:text-[#18181B]' }}">
                         <span>{{ $tab['label'] }}</span>
                         <span class="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs tabular-nums {{ $tab['danger'] ? 'bg-[#FEF2F2] font-semibold text-[#B91C1C]' : 'bg-[#F1F3FA] font-medium text-[#52525B]' }}">
                             {{ $tab['count'] }}
@@ -86,7 +87,7 @@
                     type="button"
                     @click="showImport = false"
                     aria-label="Tutup panel impor"
-                    class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#E4E4E7]/60 hover:text-[#18181B]">
+                    class="inline-flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#E4E4E7]/60 hover:text-[#18181B]">
                     <x-gn-icon name="x" class="h-4 w-4" />
                 </button>
             </div>
@@ -97,9 +98,11 @@
                 </p>
                 <form method="POST" action="{{ route('admin.billing-tenants.import') }}" enctype="multipart/form-data" class="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
                     @csrf
+                    <input type="hidden" name="_form" value="import">
                     <input
                         type="file"
                         name="csv_file"
+                        aria-label="File CSV tenant billing"
                         accept=".csv,.txt"
                         required
                         class="gn-input flex-1 py-1.5 text-xs file:mr-3 file:rounded file:border-0 file:bg-[#F4F4F5] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-[#18181B]">
@@ -120,13 +123,13 @@
 
                 <form method="POST" action="{{ route('admin.billing-tenants.store') }}" class="space-y-3.5 p-4">
                     @csrf
+                    <input type="hidden" name="_form" value="create">
                     <div>
                         <label for="tenant_code" class="gn-label">Kode tenant (subdomain)</label>
                         <input
                             id="tenant_code"
                             type="text"
                             name="code"
-                            value="{{ old('code') }}"
                             required
                             placeholder="bill2-gmi.gayuh.net.id"
                             class="gn-input mt-1 font-mono">
@@ -138,7 +141,6 @@
                             id="tenant_name"
                             type="text"
                             name="name"
-                            value="{{ old('name') }}"
                             required
                             placeholder="Billing GMI"
                             class="gn-input mt-1">
@@ -150,7 +152,6 @@
                             id="tenant_base_url"
                             type="url"
                             name="base_url"
-                            value="{{ old('base_url') }}"
                             required
                             placeholder="https://bill2-gmi.gayuh.net.id"
                             class="gn-input mt-1 font-mono">
@@ -163,7 +164,7 @@
                                 id="tenant_endpoint_path"
                                 type="text"
                                 name="endpoint_path"
-                                value="{{ old('endpoint_path', '/api/psb/customers') }}"
+                                value="/api/psb/customers"
                                 required
                                 class="gn-input mt-1 font-mono text-xs">
                         </div>
@@ -173,7 +174,7 @@
                                 id="tenant_health_path"
                                 type="text"
                                 name="health_path"
-                                value="{{ old('health_path', '/api/psb/health') }}"
+                                value="/api/psb/health"
                                 required
                                 class="gn-input mt-1 font-mono text-xs">
                         </div>
@@ -200,21 +201,21 @@
                                 name="timeout_seconds"
                                 min="3"
                                 max="60"
-                                value="{{ old('timeout_seconds', 10) }}"
+                                value="10"
                                 required
                                 class="gn-input mt-1 font-mono tabular-nums">
                         </div>
                     </div>
 
-                    <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                        <label for="create_tenant_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                    <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                        <label for="create_tenant_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                             <input
                                 id="create_tenant_active"
                                 type="checkbox"
                                 name="is_active"
                                 value="1"
                                 checked
-                                class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                                class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                             <span>Aktifkan sinkronisasi ke tenant ini</span>
                         </label>
                     </div>
@@ -231,12 +232,13 @@
                 <form method="GET" action="{{ route('admin.billing-tenants.index') }}" class="gn-panel p-3.5">
                     <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                         <div class="relative min-w-0 flex-1">
-                            <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#71717A]">
+                            <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted">
                                 <x-gn-icon name="search" class="h-[15px] w-[15px]" />
                             </span>
                             <input
                                 type="text"
                                 name="q"
+                                aria-label="Cari tenant billing"
                                 value="{{ $filters['q'] }}"
                                 placeholder="Cari kode subdomain, nama billing, atau URL..."
                                 class="gn-input pl-8">
@@ -264,7 +266,7 @@
                 <section class="gn-panel overflow-hidden">
                     <div class="gn-panel-head">
                         <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar tenant billing</h2>
-                        <span class="text-xs tabular-nums text-[#71717A]">
+                        <span class="text-xs tabular-nums text-ink-muted">
                             @if ($tenants->total() > 0)
                                 Menampilkan {{ $tenants->firstItem() }}–{{ $tenants->lastItem() }} dari {{ $tenants->total() }} tenant
                             @else
@@ -294,12 +296,12 @@
                                                 @endif
                                             </div>
                                             <div class="mt-0.5 break-all font-mono text-xs font-medium text-[#393681]">{{ $tenant->code }}</div>
-                                            <div class="mt-0.5 break-all font-mono text-xs text-[#71717A]">{{ $tenant->base_url }}{{ $tenant->endpoint_path }}</div>
+                                            <div class="mt-0.5 break-all font-mono text-xs text-ink-muted">{{ $tenant->base_url }}{{ $tenant->endpoint_path }}</div>
                                         </td>
 
                                         <td data-label="Secret & rule" class="whitespace-nowrap">
                                             <div class="font-mono text-xs font-medium text-[#18181B]">{{ $tenant->maskedSecret() }}</div>
-                                            <div class="mt-0.5 text-xs tabular-nums text-[#71717A]">
+                                            <div class="mt-0.5 text-xs tabular-nums text-ink-muted">
                                                 {{ $tenant->routing_rules_count }} rule &middot; {{ $tenant->psb_orders_count }} order
                                             </div>
                                         </td>
@@ -316,7 +318,7 @@
                                                 <div class="mt-1 break-words text-xs text-[#52525B]">{{ $tenant->last_health_message }}</div>
                                             @endif
                                             @if ($tenant->last_health_check_at)
-                                                <div class="mt-0.5 font-mono text-[11px] tabular-nums text-[#71717A]">{{ $tenant->last_health_check_at->format('d/m H:i') }}</div>
+                                                <div class="mt-0.5 font-mono text-[11px] tabular-nums text-ink-muted">{{ $tenant->last_health_check_at->format('d/m H:i') }}</div>
                                             @endif
                                         </td>
 
@@ -325,10 +327,10 @@
                                                 <x-noc.connection-test
                                                     :action="route('admin.billing-tenants.test-connection', $tenant)"
                                                     label="Tes Koneksi"
-                                                    :target="$tenant->code"
-                                                    variant="compact" />
+                                                    :target="$tenant->code" />
                                                 <button
                                                     type="button"
+                                                    data-opens-form="edit-{{ $tenant->id }}"
                                                     @click="editingTenant = @js([
                                                         'id' => $tenant->id,
                                                         'code' => $tenant->code,
@@ -360,7 +362,7 @@
                                     <tr class="gn-empty-row">
                                         <td colspan="4" class="px-6 py-12 text-center">
                                             <div class="text-sm font-medium text-[#18181B]">Belum ada tenant billing terdaftar</div>
-                                            <p class="mt-1 text-[13px] text-[#71717A]">
+                                            <p class="mt-1 text-[13px] text-ink-muted">
                                                 Tambahkan manual lewat formulir di samping atau gunakan tombol Import CSV massal.
                                             </p>
                                         </td>
@@ -398,7 +400,7 @@
                         type="button"
                         @click="editingTenant = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -406,6 +408,7 @@
                 <form method="POST" :action="'/admin/billing-tenants/' + editingTenant.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingTenant.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_tenant_code" class="gn-label">Kode tenant</label>
@@ -488,15 +491,15 @@
                             </div>
                         </div>
 
-                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                            <label for="edit_tenant_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                            <label for="edit_tenant_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                                 <input
                                     id="edit_tenant_active"
                                     type="checkbox"
                                     name="is_active"
                                     value="1"
                                     x-model="editingTenant.is_active"
-                                    class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                                    class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                                 <span>Tenant aktif</span>
                             </label>
                         </div>

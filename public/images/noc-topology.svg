@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" width="640" height="220" fill="none" aria-hidden="true">
   <style>
+    /* Plays once and stops in under 5 seconds (WCAG 2.2.2); the resting frame equals the static drawing. */
     @media (prefers-reduced-motion: no-preference) {
       .gn-topo-signal {
-        animation: gn-topo-signal 5.6s linear infinite;
+        animation: gn-topo-signal 4.5s linear 1;
       }
 
       .gn-topo-dest-halo {
-        animation: gn-topo-dest-halo 5.6s ease-in-out infinite;
+        animation: gn-topo-dest-halo 4.5s ease-in-out 1;
       }
     }
 
@@ -132,7 +133,7 @@
     </g>
 
     <g>
-      <circle class="gn-topo-dest-halo" cx="592" cy="64" r="13" fill="url(#orange-glow)"/>
+      <circle class="gn-topo-dest-halo" opacity="0.55" cx="592" cy="64" r="13" fill="url(#orange-glow)"/>
       <circle cx="592" cy="64" r="5" stroke="#FDBA74" stroke-opacity="0.7" stroke-width="1.2"/>
       <circle cx="592" cy="64" r="2.4" fill="#F28B12"/>
     </g>

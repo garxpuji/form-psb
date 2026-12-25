@@ -44,6 +44,7 @@
 
             <form method="POST" action="{{ route('admin.odps.store') }}" class="space-y-3.5 p-4">
                 @csrf
+                <input type="hidden" name="_form" value="create">
                 <div>
                     <label for="nama_odp" class="gn-label">Nama grup / prefix ODP</label>
                     <input
@@ -121,7 +122,7 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar ODP</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">{{ $odps->count() }} prefix</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ $odps->count() }} prefix</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -141,7 +142,7 @@
                             <tr>
                                 <td data-label="Nama ODP">
                                     <div class="font-medium text-[#18181B]">{{ $odp->nama_odp }}</div>
-                                    <div class="mt-0.5 font-mono text-xs text-[#71717A]">
+                                    <div class="mt-0.5 font-mono text-xs text-ink-muted">
                                         Sheet: {{ $googleSheetsClient->resolveTargetTabName($odp) }}
                                     </div>
                                 </td>
@@ -169,7 +170,7 @@
 
                                 <td data-label="Last seq" class="whitespace-nowrap font-mono text-xs tabular-nums text-[#52525B]">
                                     {{ str_pad((string) $odp->last_seq, 5, '0', STR_PAD_LEFT) }}
-                                    <span class="text-[#71717A]">({{ $odp->last_seq }})</span>
+                                    <span class="text-ink-muted">({{ $odp->last_seq }})</span>
                                 </td>
 
                                 <td data-label="Total PSB" class="whitespace-nowrap text-right font-mono text-xs font-medium tabular-nums text-[#18181B]">
@@ -180,6 +181,7 @@
                                     <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
                                             type="button"
+                                            data-opens-form="edit-{{ $odp->id }}"
                                             @click="editingOdp = @js($odp)"
                                             class="gn-btn gn-btn-secondary gn-btn-sm">
                                             Edit
@@ -202,7 +204,7 @@
                             <tr class="gn-empty-row">
                                 <td colspan="6" class="px-6 py-12 text-center">
                                     <div class="text-sm font-medium text-[#18181B]">Belum ada data ODP terdaftar</div>
-                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                    <p class="mt-1 text-[13px] text-ink-muted">
                                         Tambahkan prefix ODP baru melalui formulir di samping.
                                     </p>
                                 </td>
@@ -232,7 +234,7 @@
                         type="button"
                         @click="confirmingToggleOdp = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -275,7 +277,7 @@
                         type="button"
                         @click="editingOdp = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -283,6 +285,7 @@
                 <form method="POST" :action="'/admin/odps/' + editingOdp.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingOdp.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_nama_odp" class="gn-label">Nama grup / prefix ODP</label>

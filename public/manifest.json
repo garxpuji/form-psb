@@ -5,9 +5,8 @@
     "start_url": "/psb/create",
     "scope": "/",
     "display": "standalone",
-    "orientation": "portrait",
-    "background_color": "#EDF5FC",
-    "theme_color": "#072A47",
+    "background_color": "#F7F8FA",
+    "theme_color": "#202127",
     "icons": [
         {
             "src": "/images/gayuhnet-icon.png",
@@ -15,8 +14,13 @@
             "type": "image/png"
         },
         {
+            "src": "/images/gayuhnet-icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
             "src": "/favicon.ico",
-            "sizes": "48x48",
+            "sizes": "48x48 32x32 16x16",
             "type": "image/x-icon"
         }
     ]

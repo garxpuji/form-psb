@@ -366,8 +366,14 @@ class GoogleSheetsClient
     public static function buildRekapSalesBatchRequests(int $sheetId, string $allTabName, string $locale = 'en_US'): array
     {
         $s = self::formulaArgSeparator($locale);
-        $src = "'".str_replace("'", "''", $allTabName)."'";
-        $monthExpr = "LEFT(TEXT({$src}!\$B\$2:\$B{$s}\"yyyy-mm-dd\"){$s}7)";
+        // INDIRECT pins the rows. Plain references shift down whenever an order is appended with
+        // INSERT_ROWS, so a recap built before the first order would only ever read empty rows.
+        $src = str_replace('"', '""', "'".str_replace("'", "''", $allTabName)."'");
+        [$colA, $colB, $colE, $colM] = array_map(
+            static fn (string $col): string => "INDIRECT(\"{$src}!{$col}2:{$col}\")",
+            ['A', 'B', 'E', 'M'],
+        );
+        $monthExpr = "LEFT(TEXT({$colB}{$s}\"yyyy-mm-dd\"){$s}7)";
 
         $navyBg = ['red' => round(7 / 255, 4), 'green' => round(42 / 255, 4), 'blue' => round(71 / 255, 4)];
         $tintBg = ['red' => round(237 / 255, 4), 'green' => round(245 / 255, 4), 'blue' => round(252 / 255, 4)];
@@ -439,36 +445,36 @@ class GoogleSheetsClient
             ]],
             ['values' => [
                 $strCell('Total Semua Pemasangan', $boldLabelFmt),
-                $formulaCell("=COUNTA({$src}!A2:A)", $numBoldFmt),
-                $formulaCell("=COUNTIF({$src}!E2:E{$s}\"PPPoE\")", $numBoldFmt),
-                $formulaCell("=COUNTIF({$src}!E2:E{$s}\"Static IP\")", $numBoldFmt),
+                $formulaCell("=COUNTA({$colA})", $numBoldFmt),
+                $formulaCell("=COUNTIF({$colE}{$s}\"PPPoE\")", $numBoldFmt),
+                $formulaCell("=COUNTIF({$colE}{$s}\"Static IP\")", $numBoldFmt),
                 $emptyCell(),
                 $strCell('Total Bulan Terpilih', $boldLabelFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$A\$2:\$A<>\"\"))", $numBoldFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$E\$2:\$E=\"PPPoE\"))", $numBoldFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$E\$2:\$E=\"Static IP\"))", $numBoldFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colA}<>\"\"))", $numBoldFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"PPPoE\"))", $numBoldFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"Static IP\"))", $numBoldFmt),
             ]],
             ['values' => [
                 $strCell('Dengan Sales'),
-                $formulaCell("=COUNTIFS({$src}!A2:A{$s}\"<>\"{$s}{$src}!M2:M{$s}\"<>TANPA SALES\"{$s}{$src}!M2:M{$s}\"<>\")", $numFmt),
-                $formulaCell("=COUNTIFS({$src}!E2:E{$s}\"PPPoE\"{$s}{$src}!M2:M{$s}\"<>TANPA SALES\"{$s}{$src}!M2:M{$s}\"<>\")", $numFmt),
-                $formulaCell("=COUNTIFS({$src}!E2:E{$s}\"Static IP\"{$s}{$src}!M2:M{$s}\"<>TANPA SALES\"{$s}{$src}!M2:M{$s}\"<>\")", $numFmt),
+                $formulaCell("=COUNTIFS({$colA}{$s}\"<>\"{$s}{$colM}{$s}\"<>TANPA SALES\"{$s}{$colM}{$s}\"<>\")", $numFmt),
+                $formulaCell("=COUNTIFS({$colE}{$s}\"PPPoE\"{$s}{$colM}{$s}\"<>TANPA SALES\"{$s}{$colM}{$s}\"<>\")", $numFmt),
+                $formulaCell("=COUNTIFS({$colE}{$s}\"Static IP\"{$s}{$colM}{$s}\"<>TANPA SALES\"{$s}{$colM}{$s}\"<>\")", $numFmt),
                 $emptyCell(),
                 $strCell('Dengan Sales (Bulan Terpilih)'),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$A\$2:\$A<>\"\")*({$src}!\$M\$2:\$M<>\"TANPA SALES\")*({$src}!\$M\$2:\$M<>\"\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$E\$2:\$E=\"PPPoE\")*({$src}!\$M\$2:\$M<>\"TANPA SALES\")*({$src}!\$M\$2:\$M<>\"\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$E\$2:\$E=\"Static IP\")*({$src}!\$M\$2:\$M<>\"TANPA SALES\")*({$src}!\$M\$2:\$M<>\"\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colA}<>\"\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"PPPoE\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"Static IP\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
             ]],
             ['values' => [
                 $strCell('Non-Sales (Tanpa Sales)'),
-                $formulaCell("=COUNTIF({$src}!M2:M{$s}\"TANPA SALES\")", $numFmt),
-                $formulaCell("=COUNTIFS({$src}!E2:E{$s}\"PPPoE\"{$s}{$src}!M2:M{$s}\"TANPA SALES\")", $numFmt),
-                $formulaCell("=COUNTIFS({$src}!E2:E{$s}\"Static IP\"{$s}{$src}!M2:M{$s}\"TANPA SALES\")", $numFmt),
+                $formulaCell("=COUNTIF({$colM}{$s}\"TANPA SALES\")", $numFmt),
+                $formulaCell("=COUNTIFS({$colE}{$s}\"PPPoE\"{$s}{$colM}{$s}\"TANPA SALES\")", $numFmt),
+                $formulaCell("=COUNTIFS({$colE}{$s}\"Static IP\"{$s}{$colM}{$s}\"TANPA SALES\")", $numFmt),
                 $emptyCell(),
                 $strCell('Non-Sales (Bulan Terpilih)'),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$M\$2:\$M=\"TANPA SALES\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$E\$2:\$E=\"PPPoE\")*({$src}!\$M\$2:\$M=\"TANPA SALES\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$src}!\$E\$2:\$E=\"Static IP\")*({$src}!\$M\$2:\$M=\"TANPA SALES\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colM}=\"TANPA SALES\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"PPPoE\")*({$colM}=\"TANPA SALES\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"Static IP\")*({$colM}=\"TANPA SALES\"))", $numFmt),
             ]],
             ['values' => []],
             ['values' => [
@@ -497,19 +503,19 @@ class GoogleSheetsClient
                 $strCell('Static IP', $headerFmt),
             ]],
             ['values' => [
-                $formulaCell("=IFERROR(SORT(UNIQUE(FILTER({$src}!M2:M{$s}{$src}!A2:A<>\"\"))){$s}\"Belum ada data\")"),
+                $formulaCell("=IFERROR(SORT(UNIQUE(FILTER({$colM}{$s}{$colA}<>\"\"))){$s}\"Belum ada data\")"),
                 $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}IF(s=\"TANPA SALES\"{$s}\"Non-Sales\"{$s}\"Sales\"))))"),
-                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIF({$src}!\$M\$2:\$M{$s}s))))", $numFmt),
-                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIFS({$src}!\$M\$2:\$M{$s}s{$s}{$src}!\$E\$2:\$E{$s}\"PPPoE\"))))", $numFmt),
-                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIFS({$src}!\$M\$2:\$M{$s}s{$s}{$src}!\$E\$2:\$E{$s}\"Static IP\"))))", $numFmt),
-                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$src}!\$M\$2:\$M=s)*({$monthExpr}=\$G\$2)))))", $numFmt),
+                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIF({$colM}{$s}s))))", $numFmt),
+                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIFS({$colM}{$s}s{$s}{$colE}{$s}\"PPPoE\"))))", $numFmt),
+                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIFS({$colM}{$s}s{$s}{$colE}{$s}\"Static IP\"))))", $numFmt),
+                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$colM}=s)*({$monthExpr}=\$G\$2)))))", $numFmt),
                 $emptyCell(),
-                $formulaCell("=IFERROR(SORT(UNIQUE(FILTER(LEFT(TEXT({$src}!B2:B{$s}\"yyyy-mm-dd\"){$s}7){$s}{$src}!A2:A<>\"\")){$s}1{$s}FALSE){$s}\"Belum ada data\")"),
-                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$src}!\$A\$2:\$A<>\"\")))))", $numFmt),
-                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$src}!\$A\$2:\$A<>\"\")*({$src}!\$M\$2:\$M<>\"TANPA SALES\")*({$src}!\$M\$2:\$M<>\"\")))))", $numFmt),
-                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$src}!\$M\$2:\$M=\"TANPA SALES\")))))", $numFmt),
-                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$src}!\$E\$2:\$E=\"PPPoE\")))))", $numFmt),
-                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$src}!\$E\$2:\$E=\"Static IP\")))))", $numFmt),
+                $formulaCell("=IFERROR(SORT(UNIQUE(FILTER(LEFT(TEXT({$colB}{$s}\"yyyy-mm-dd\"){$s}7){$s}{$colA}<>\"\")){$s}1{$s}FALSE){$s}\"Belum ada data\")"),
+                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colA}<>\"\")))))", $numFmt),
+                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colA}<>\"\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\")))))", $numFmt),
+                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colM}=\"TANPA SALES\")))))", $numFmt),
+                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colE}=\"PPPoE\")))))", $numFmt),
+                $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colE}=\"Static IP\")))))", $numFmt),
             ]],
         ];
 

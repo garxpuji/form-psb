@@ -435,7 +435,15 @@ class GoogleSheetsIntegrationTest extends TestCase
         // With --rebuild on in_ID locale, semicolon-separated formulas for Sales, Non-Sales, and monthly breakdown are written.
         $this->artisan('gsheets:setup-rekap', ['--rebuild' => true])->assertExitCode(0);
         $this->assertSame(1, $updateCellsCount);
-        $this->assertStringContainsString("=COUNTA('ALL_PSB'!A2:A)", $capturedFormulaJson);
+        $formulas = collect(json_decode($capturedFormulaJson, true)['rows'])
+            ->flatMap(fn (array $row): array => $row['values'])
+            ->pluck('userEnteredValue.formulaValue')
+            ->filter();
+        $this->assertContains('=COUNTA(INDIRECT("\'ALL_PSB\'!A2:A"))', $formulas);
+        // Every ALL_PSB range must be pinned: appended rows shift plain references past the data.
+        foreach ($formulas as $formula) {
+            $this->assertStringNotContainsString('ALL_PSB', preg_replace('/INDIRECT\("\'ALL_PSB\'![A-Z]2:[A-Z]"\)/', '', $formula));
+        }
         $this->assertStringContainsString('TANPA SALES', $capturedFormulaJson);
         $this->assertStringContainsString('MAP(A10:A250;LAMBDA', $capturedFormulaJson);
         $this->assertStringContainsString('MAP(H10:H120;LAMBDA', $capturedFormulaJson);

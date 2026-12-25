@@ -125,8 +125,13 @@ DB_QUEUE_RETRY_AFTER=240
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_WEBHOOK_SECRET=
 TELEGRAM_SYNC_TIMEOUT=5
+# Grup untuk peringatan job gagal (kosong = grup ALL TEAM PSB)
+TELEGRAM_NOC_CHAT_ID=
+TELEGRAM_NOC_THREAD_ID=
 PPPOE_DEFAULT_PASSWORD=GANTI_PASSWORD_PPPOE
 ```
+
+`PPPOE_DEFAULT_PASSWORD` wajib diganti. Di production, provisioning PPPoE ditolak selama nilainya kosong, `123456`, atau masih `GANTI_PASSWORD_PPPOE`. Order tetap tersimpan sebagai gagal dengan penjelasan di Error Log, dan bisa di-retry setelah `.env` diperbaiki dan `config:cache` dijalankan. Nilai ini hanya dipakai untuk akun baru, jadi password pelanggan lama tidak berubah.
 
 ## 4. Build aplikasi dan buat admin
 
@@ -302,7 +307,7 @@ sudo systemctl enable --now form-psb-worker
 sudo systemctl status form-psb-worker --no-pager
 ```
 
-Pasang juga satu entri cron untuk penjadwal Laravel (`mikrotik:sync-slots` tiap 15 menit dan pemeriksaan `failed_jobs` tiap jam). [Penjadwal Laravel](https://laravel.com/docs/13.x/scheduling) · [Jadwal proyek](../routes/console.php)
+Pasang juga satu entri cron untuk penjadwal Laravel (`mikrotik:sync-slots` tiap 15 menit dan pemeriksaan `failed_jobs` tiap jam). Jika ada job gagal, jumlahnya dikirim ke grup Telegram NOC. Pesan berikutnya hanya dikirim jika jumlahnya berubah. [Penjadwal Laravel](https://laravel.com/docs/13.x/scheduling) · [Jadwal proyek](../routes/console.php)
 
 ```bash
 cd /var/www/form-psb
@@ -318,7 +323,115 @@ sudo systemctl enable --now cron
 
 ### Cadangan harian MariaDB dan foto privat
 
-Jadwalkan backup harian (misalnya pukul 02:30 WIB lewat cron `root`) ke penyimpanan terpisah untuk database `form_psb`, direktori `storage/app/private`, dan file `.env` (karena `APP_KEY` diperlukan untuk mendekripsi sandi router serta secret tenant billing).
+[Skrip backup](../scripts/backup-form-psb.sh) menyimpan database, `storage/app/private`, dan `.env` ke `/var/backups/form-psb/<tanggal>-<jam>/`. Hasilnya hanya bisa dibaca `root`. Backup lokal yang berumur lebih dari 14 hari dihapus setelah backup baru berhasil. Jika satu langkah gagal, skrip keluar dengan kode selain 0 dan backup lama tetap ada.
+
+Skrip memakai login `root` MariaDB lewat socket lokal, bawaan paket Debian dan Ubuntu. Pasang salinan milik `root`, lalu coba sekali:
+
+```bash
+sudo install -o root -g root -m 750 /var/www/form-psb/scripts/backup-form-psb.sh /usr/local/sbin/form-psb-backup
+sudo /usr/local/sbin/form-psb-backup
+sudo ls -lR /var/backups/form-psb
+```
+
+Ulangi perintah `install` jika skrip berubah setelah pembaruan aplikasi.
+
+**Salinan ke luar VM**
+
+Backup di VM yang sama ikut hilang jika VM rusak. Contoh ini memakai `restic` lewat SFTP karena isinya terenkripsi sebelum dikirim. Ganti `backup@backup.example.com` dengan server Anda. Akun `root` di VM harus bisa login ke server itu dengan kunci SSH. [Dokumentasi restic](https://restic.readthedocs.io/en/stable/)
+
+```bash
+sudo apt install -y restic
+sudo install -d -m 700 /root/.config/form-psb
+sudo sh -c 'umask 077; openssl rand -hex 32 > /root/.config/form-psb/restic-password'
+
+sudo tee /usr/local/sbin/form-psb-backup-harian >/dev/null <<'SCRIPT'
+#!/bin/sh
+set -eu
+export HOME=/root
+export RESTIC_REPOSITORY=sftp:backup@backup.example.com:form-psb
+export RESTIC_PASSWORD_FILE=/root/.config/form-psb/restic-password
+/usr/local/sbin/form-psb-backup
+restic backup --tag form-psb /var/backups/form-psb
+restic forget --tag form-psb --keep-daily 14 --keep-monthly 6 --prune
+SCRIPT
+sudo chmod 700 /usr/local/sbin/form-psb-backup-harian
+
+sudo restic -r sftp:backup@backup.example.com:form-psb \
+  --password-file /root/.config/form-psb/restic-password init
+```
+
+Simpan salinan `restic-password` di pengelola kata sandi, di luar VM. Tanpa kata sandi itu, salinan di server backup tidak bisa dibuka.
+
+**Cron harian**
+
+Cron mengikuti zona waktu VM. Periksa dengan `timedatectl`, lalu atur ke WIB dengan `sudo timedatectl set-timezone Asia/Jakarta` jika perlu. Jika belum memakai salinan ke luar VM, ganti perintahnya dengan `/usr/local/sbin/form-psb-backup`.
+
+```bash
+sudo tee /etc/cron.d/form-psb-backup >/dev/null <<'CRON'
+30 2 * * * root /usr/local/sbin/form-psb-backup-harian >>/var/log/form-psb-backup.log 2>&1 || echo "Backup Form PSB gagal" | logger -t form-psb-backup -p user.err
+CRON
+sudo chmod 644 /etc/cron.d/form-psb-backup
+```
+
+Periksa hasilnya dengan `sudo tail /var/log/form-psb-backup.log` dan `sudo journalctl -t form-psb-backup`. Kegagalan backup belum dikirim ke Telegram, jadi masukkan pemeriksaan ini ke rutinitas mingguan.
+
+**Uji restore**
+
+Lakukan minimal sebulan sekali. Langkah ini memakai database dan folder sementara, jadi data asli tidak tersentuh. Jalankan semua blok di sesi Bash yang sama.
+
+1. Pilih backup terbaru dan periksa checksum. Untuk menguji salinan di luar VM, ambil dulu dengan `restic restore latest --target <folder>` lalu arahkan `backup` ke folder hasilnya.
+
+```bash
+backup=$(sudo find /var/backups/form-psb -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | tail -n 1)
+echo "$backup"
+sudo sh -c 'cd "$1" && sha256sum -c SHA256SUMS' sh "$backup"
+```
+
+2. Pulihkan database ke `form_psb_restore_test`, lalu bandingkan jumlah baris. Selisih kecil wajar jika ada order baru setelah backup dibuat.
+
+```bash
+sudo mariadb -e 'CREATE DATABASE form_psb_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+sudo gzip -dc "$backup/database.sql.gz" | sudo mariadb form_psb_restore_test
+for db in form_psb form_psb_restore_test; do
+  sudo mariadb -t -e "SELECT '$db' AS db, (SELECT COUNT(*) FROM $db.users) AS users, (SELECT COUNT(*) FROM $db.routers) AS routers, (SELECT COUNT(*) FROM $db.psb_orders) AS orders"
+done
+```
+
+3. Pulihkan foto ke folder sementara dan hitung isinya.
+
+```bash
+restore_dir=$(sudo mktemp -d /var/tmp/form-psb-restore.XXXXXX)
+sudo tar -C "$restore_dir" -xf "$backup/storage-private.tar"
+sudo find "$restore_dir/storage/app/private" -type f | wc -l
+sudo find /var/www/form-psb/storage/app/private -type f | wc -l
+```
+
+4. Pastikan `APP_KEY` di backup bisa membuka kata sandi router. Perintah ini hanya menampilkan jumlahnya.
+
+```bash
+sudo mariadb -N -e 'SELECT password FROM form_psb_restore_test.routers' | sudo php -r '
+  require "/var/www/form-psb/vendor/autoload.php";
+  $env = Dotenv\Dotenv::parse(file_get_contents($argv[1]));
+  $key = base64_decode(substr($env["APP_KEY"], strlen("base64:")));
+  $encrypter = new Illuminate\Encryption\Encrypter($key, "AES-256-CBC");
+  $count = 0;
+  while (($line = fgets(STDIN)) !== false) {
+      $encrypter->decryptString(trim($line));
+      $count++;
+  }
+  echo "{$count} kata sandi router terbaca.\n";
+' "$backup/env"
+```
+
+5. Hapus hasil uji.
+
+```bash
+sudo mariadb -e 'DROP DATABASE form_psb_restore_test'
+sudo rm -rf -- "${restore_dir:?}"
+unset backup restore_dir
+```
+
+Untuk pemulihan sungguhan di VM baru, ikuti langkah 1 sampai 4 panduan ini, tetapi pakai file `env` dari backup sebagai `.env` dan lewati `key:generate`. Impor dump ke `form_psb` sebelum menjalankan `migrate --force`, ekstrak `storage-private.tar` ke `/var/www/form-psb`, lalu jalankan lagi perintah izin dan ACL di langkah 4.
 
 ## 8. (Opsional) Aktifkan Scan Nama KTP Lokal (RapidOCR)
 
@@ -377,7 +490,7 @@ Setelah aktif, tombol **Scan KTP** muncul di samping input **Nama Pelanggan**. F
 
 ## Pembaruan dan pemecahan masalah
 
-Sebelum pembaruan, cadangkan MariaDB, `storage/app/`, dan `.env` ke penyimpanan yang aksesnya terbatas. Uji versi yang akan dipasang dan jadwalkan waktu pemeliharaan.
+Sebelum pembaruan, jalankan `sudo /usr/local/sbin/form-psb-backup` dan pastikan baris terakhirnya `Selesai`. Periksa juga `PPPOE_DEFAULT_PASSWORD` di `.env`: jika masih `123456`, kosong, atau nilai contoh, ganti sebelum memperbarui karena versi ini menolaknya di production. Uji versi yang akan dipasang dan jadwalkan waktu pemeliharaan.
 
 ```bash
 cd /var/www/form-psb

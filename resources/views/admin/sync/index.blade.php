@@ -212,7 +212,7 @@
 
                 <div class="p-4">
                     <p class="text-[13px] text-[#52525B]">
-                        Kirim ulang order ke tab ALL_PSB, tab per prefix ODP, dan bangun ulang rumus REKAP_SALES.
+                        Kirim ulang order ke tab ALL_PSB, tab per prefix ODP, dan bangun ulang rumus REKAP_SALES dan DATA_PER_TANGGAL.
                     </p>
 
                     <div class="mt-3.5 grid grid-cols-2 divide-y divide-[#E4E4E7] rounded-md border border-[#E4E4E7] bg-[#FAFAFB] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
@@ -271,13 +271,13 @@
                     <form
                         method="POST"
                         action="{{ route('admin.sync.gsheets-rekap') }}"
-                        data-confirm="Tulis ulang rumus dan format pada tab REKAP_SALES di Google Sheets?">
+                        data-confirm="Tulis ulang rumus dan format pada tab REKAP_SALES dan DATA_PER_TANGGAL di Google Sheets?">
                         @csrf
                         <button
                             type="submit"
                             @disabled(! $gsheetStats['enabled'])
                             class="gn-btn gn-btn-secondary gn-btn-sm">
-                            Rebuild tab REKAP_SALES
+                            Rebuild tab rekap
                         </button>
                     </form>
                 </div>

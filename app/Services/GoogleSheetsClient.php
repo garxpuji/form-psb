@@ -17,6 +17,8 @@ class GoogleSheetsClient
 
     private const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
+    private const DATE_FILTER_NOTE = 'Klik dua kali untuk memilih tanggal. Isi tanggal yang sama di kedua kolom untuk satu hari. Kosongkan untuk tanpa batas.';
+
     private const DEFAULT_TOKEN_URI = 'https://oauth2.googleapis.com/token';
 
     /**
@@ -197,6 +199,7 @@ class GoogleSheetsClient
         $allTabName = $allTabRaw !== '' ? self::sanitizeSheetTitle($allTabRaw) : null;
         $rekapTabRaw = trim((string) config('services.google_sheets.rekap_tab', 'REKAP_SALES'));
         $rekapTabName = $rekapTabRaw !== '' ? self::sanitizeSheetTitle($rekapTabRaw) : null;
+        $dateTabName = $this->resolveDateTabName();
 
         try {
             $odpRange = $this->withTokenRetry(function (string $token) use (
@@ -204,7 +207,8 @@ class GoogleSheetsClient
                 $spreadsheetId,
                 $odpTabName,
                 $allTabName,
-                $rekapTabName
+                $rekapTabName,
+                $dateTabName
             ): string {
                 $row = $this->buildOrderRow($order);
                 $orderTag = $row[0];
@@ -215,6 +219,10 @@ class GoogleSheetsClient
 
                 if ($allTabName !== null && $rekapTabName !== null) {
                     $this->ensureRekapSalesTab($token, $spreadsheetId, $rekapTabName, $allTabName);
+                }
+
+                if ($allTabName !== null && $dateTabName !== null) {
+                    $this->ensureDateTab($token, $spreadsheetId, $dateTabName, $allTabName);
                 }
 
                 return $this->syncRowToTab($token, $spreadsheetId, $odpTabName, $orderTag, $row);
@@ -304,7 +312,7 @@ class GoogleSheetsClient
     }
 
     /**
-     * Create or rebuild the formula-driven REKAP_SALES summary tab referencing ALL_PSB.
+     * Create or rebuild the formula-driven REKAP_SALES and DATA_PER_TANGGAL tabs referencing ALL_PSB.
      *
      * @return array{ok: bool, tab_name: ?string, message: string}
      */
@@ -324,11 +332,15 @@ class GoogleSheetsClient
 
         $allTabName = self::sanitizeSheetTitle($allTabRaw);
         $rekapTabName = self::sanitizeSheetTitle($rekapTabRaw);
+        $dateTabName = $this->resolveDateTabName();
 
         try {
-            $this->withTokenRetry(function (string $token) use ($targetId, $allTabName, $rekapTabName, $rebuild): void {
+            $this->withTokenRetry(function (string $token) use ($targetId, $allTabName, $rekapTabName, $dateTabName, $rebuild): void {
                 $this->ensureTabWithHeader($token, $targetId, $allTabName);
                 $this->ensureRekapSalesTab($token, $targetId, $rekapTabName, $allTabName, $rebuild);
+                if ($dateTabName !== null) {
+                    $this->ensureDateTab($token, $targetId, $dateTabName, $allTabName, $rebuild);
+                }
             });
 
             $verb = $rebuild ? 'dibangun ulang' : 'disiapkan';
@@ -336,7 +348,7 @@ class GoogleSheetsClient
             return [
                 'ok' => true,
                 'tab_name' => $rekapTabName,
-                'message' => "Tab rekap \"{$rekapTabName}\" berhasil {$verb} (sumber data: {$allTabName}).",
+                'message' => 'Tab rekap "'.$rekapTabName.'"'.($dateTabName !== null ? ' dan "'.$dateTabName.'"' : '')." berhasil {$verb} (sumber data: {$allTabName}).",
             ];
         } catch (GoogleSheetsException $e) {
             return ['ok' => false, 'tab_name' => $rekapTabName, 'message' => $e->getMessage()];
@@ -366,30 +378,20 @@ class GoogleSheetsClient
     public static function buildRekapSalesBatchRequests(int $sheetId, string $allTabName, string $locale = 'en_US'): array
     {
         $s = self::formulaArgSeparator($locale);
-        // INDIRECT pins the rows. Plain references shift down whenever an order is appended with
-        // INSERT_ROWS, so a recap built before the first order would only ever read empty rows.
-        $src = str_replace('"', '""', "'".str_replace("'", "''", $allTabName)."'");
         [$colA, $colB, $colE, $colM] = array_map(
-            static fn (string $col): string => "INDIRECT(\"{$src}!{$col}2:{$col}\")",
+            static fn (string $col): string => self::pinnedRange($allTabName, $col, $col),
             ['A', 'B', 'E', 'M'],
         );
         $monthExpr = "LEFT(TEXT({$colB}{$s}\"yyyy-mm-dd\"){$s}7)";
-        // Period filter: G2 is the first day and I2 the last day, both inclusive. An empty cell leaves that side open.
-        $dayExpr = "LEFT(TEXT({$colB}{$s}\"yyyy-mm-dd\"){$s}10)";
-        $inPeriod = "({$dayExpr}>=IF(\$G\$2=\"\"{$s}\"\"{$s}TEXT(\$G\$2{$s}\"yyyy-mm-dd\")))"
-            ."*({$dayExpr}<=IF(\$I\$2=\"\"{$s}\"9999-12-31\"{$s}TEXT(\$I\$2{$s}\"yyyy-mm-dd\")))";
+        $dayExpr = self::dayExpression($colB, $s);
+        $inPeriod = self::periodCondition($dayExpr, '$G$2', '$I$2', $s);
 
         // One pass over ALL_PSB: a row per day and sales code inside the period, newest day first.
         $dailyFormula = "=IFERROR(ARRAYFORMULA(QUERY(HSTACK({$dayExpr}{$s}{$colM}{$s}({$colE}=\"PPPoE\")*1{$s}({$colE}=\"Static IP\")*1{$s}{$inPeriod}){$s}"
             ."\"select Col1, Col2, count(Col1), sum(Col3), sum(Col4) where Col2 <> '' and Col5 = 1 group by Col1, Col2 order by Col1 desc, Col2 "
             ."label count(Col1) '', sum(Col3) '', sum(Col4) ''\"{$s}0)){$s}\"Belum ada data\")";
 
-        $navyBg = ['red' => round(7 / 255, 4), 'green' => round(42 / 255, 4), 'blue' => round(71 / 255, 4)];
-        $tintBg = ['red' => round(237 / 255, 4), 'green' => round(245 / 255, 4), 'blue' => round(252 / 255, 4)];
-        $white = ['red' => 1, 'green' => 1, 'blue' => 1];
-        $ink = ['red' => round(6 / 255, 4), 'green' => round(35 / 255, 4), 'blue' => round(59 / 255, 4)];
-        $accent = ['red' => 0, 'green' => round(95 / 255, 4), 'blue' => round(153 / 255, 4)];
-        $borderColor = ['red' => round(127 / 255, 4), 'green' => round(166 / 255, 4), 'blue' => round(201 / 255, 4)];
+        ['navy' => $navyBg, 'white' => $white, 'ink' => $ink, 'border' => $borderColor] = self::palette();
 
         $strCell = static fn (string $v, ?array $fmt = null): array => array_filter([
             'userEnteredValue' => ['stringValue' => $v],
@@ -424,14 +426,7 @@ class GoogleSheetsClient
             'horizontalAlignment' => 'RIGHT',
             'textFormat' => ['foregroundColor' => $ink],
         ];
-        $filterValFmt = [
-            'backgroundColor' => $tintBg,
-            'horizontalAlignment' => 'CENTER',
-            'textFormat' => ['bold' => true, 'foregroundColor' => $accent],
-            // Spell out the month so day and month cannot be mixed up in any spreadsheet locale.
-            'numberFormat' => ['type' => 'DATE', 'pattern' => 'dd mmm yyyy'],
-        ];
-        $filterNote = 'Klik dua kali untuk memilih tanggal. Isi tanggal yang sama di kedua kolom untuk rekap satu hari. Kosongkan untuk tanpa batas.';
+        $filterValFmt = self::dateFilterFormat();
 
         $rows = [
             ['values' => [$strCell('REKAPITULASI TOTAL PEMASANGAN (PSB)', $titleFmt)]],
@@ -442,9 +437,9 @@ class GoogleSheetsClient
                 $emptyCell(),
                 $emptyCell(),
                 $strCell('Dari Tanggal', $boldLabelFmt),
-                $formulaCell("=DATE(YEAR(TODAY()){$s}MONTH(TODAY()){$s}1)", $filterValFmt) + ['note' => $filterNote],
+                $formulaCell("=DATE(YEAR(TODAY()){$s}MONTH(TODAY()){$s}1)", $filterValFmt) + ['note' => self::DATE_FILTER_NOTE],
                 $strCell('Sampai Tanggal', $boldLabelFmt),
-                $formulaCell('=TODAY()', $filterValFmt) + ['note' => $filterNote],
+                $formulaCell('=TODAY()', $filterValFmt) + ['note' => self::DATE_FILTER_NOTE],
             ]],
             ['values' => [
                 $strCell('Kategori', $headerFmt),
@@ -544,40 +539,6 @@ class GoogleSheetsClient
         ];
 
         $borderStyle = ['style' => 'SOLID', 'color' => $borderColor];
-        $filterBorder = ['style' => 'SOLID_MEDIUM', 'color' => $accent];
-
-        // G2 and I2: outline the cell and accept valid dates only, which also enables the date picker.
-        $filterCellRequests = [];
-        foreach ([6, 8] as $column) {
-            $range = ['sheetId' => $sheetId, 'startRowIndex' => 1, 'endRowIndex' => 2, 'startColumnIndex' => $column, 'endColumnIndex' => $column + 1];
-            $filterCellRequests[] = [
-                'updateBorders' => [
-                    'range' => $range,
-                    'top' => $filterBorder,
-                    'bottom' => $filterBorder,
-                    'left' => $filterBorder,
-                    'right' => $filterBorder,
-                ],
-            ];
-            // Fixed width: a date that does not fit its column is shown as "###".
-            $filterCellRequests[] = [
-                'updateDimensionProperties' => [
-                    'range' => ['sheetId' => $sheetId, 'dimension' => 'COLUMNS', 'startIndex' => $column, 'endIndex' => $column + 1],
-                    'properties' => ['pixelSize' => 110],
-                    'fields' => 'pixelSize',
-                ],
-            ];
-            $filterCellRequests[] = [
-                'setDataValidation' => [
-                    'range' => $range,
-                    'rule' => [
-                        'condition' => ['type' => 'DATE_IS_VALID'],
-                        'inputMessage' => 'Isi dengan tanggal yang valid.',
-                        'strict' => true,
-                    ],
-                ],
-            ];
-        }
 
         return [
             [
@@ -619,27 +580,223 @@ class GoogleSheetsClient
                     ],
                 ],
             ],
-            ...$filterCellRequests,
+            ...self::dateFilterCellRequests($sheetId, [6, 8]),
         ];
     }
 
-    private function ensureRekapSalesTab(
+    /**
+     * Build batchUpdate requests for the DATA_PER_TANGGAL tab: every ALL_PSB column for the orders
+     * installed between B2 and D2, newest first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function buildDateTabBatchRequests(int $sheetId, string $allTabName, string $locale = 'en_US'): array
+    {
+        $s = self::formulaArgSeparator($locale);
+        $all = self::pinnedRange($allTabName, 'A', 'W');
+        $colA = self::pinnedRange($allTabName, 'A', 'A');
+        $inPeriod = self::periodCondition(self::dayExpression(self::pinnedRange($allTabName, 'B', 'B'), $s), '$B$2', '$D$2', $s);
+
+        ['navy' => $navy, 'white' => $white, 'ink' => $ink] = self::palette();
+        $label = ['textFormat' => ['bold' => true, 'foregroundColor' => $ink]];
+        $header = ['backgroundColor' => $navy, 'textFormat' => ['bold' => true, 'foregroundColor' => $white]];
+        $text = static fn (string $value, array $format): array => ['userEnteredValue' => ['stringValue' => $value], 'userEnteredFormat' => $format];
+        $formula = static fn (string $value, array $format = []): array => ['userEnteredValue' => ['formulaValue' => $value]] + ($format === [] ? [] : ['userEnteredFormat' => $format]);
+
+        $widths = [100, 130, 115, 110, 90, 190, 190, 180, 120, 240, 240, 110, 110, 140, 150, 110, 100, 100, 100, 150, 110, 110, 130];
+        $widthRequests = [];
+        foreach ($widths as $column => $width) {
+            $widthRequests[] = self::columnWidthRequest($sheetId, $column, $width);
+        }
+
+        return [
+            [
+                'updateCells' => [
+                    'start' => ['sheetId' => $sheetId, 'rowIndex' => 0, 'columnIndex' => 0],
+                    'rows' => [
+                        ['values' => [$text('DATA PEMASANGAN PER TANGGAL', ['textFormat' => ['bold' => true, 'fontSize' => 13, 'foregroundColor' => $ink]])]],
+                        ['values' => [
+                            $text('Dari Tanggal', $label),
+                            $formula("=DATE(YEAR(TODAY()){$s}MONTH(TODAY()){$s}1)", self::dateFilterFormat()) + ['note' => self::DATE_FILTER_NOTE],
+                            $text('Sampai Tanggal', $label),
+                            $formula('=TODAY()', self::dateFilterFormat()) + ['note' => self::DATE_FILTER_NOTE],
+                            $text('Jumlah', $label),
+                            $formula("=SUMPRODUCT(({$colA}<>\"\")*{$inPeriod})", $label + ['horizontalAlignment' => 'LEFT']),
+                        ]],
+                        ['values' => []],
+                        ['values' => array_map(static fn (string $title): array => $text($title, $header), self::HEADERS)],
+                        ['values' => [
+                            $formula("=IFERROR(SORT(FILTER({$all}{$s}{$colA}<>\"\"{$s}{$inPeriod}){$s}2{$s}FALSE){$s}\"Tidak ada pemasangan di tanggal ini\")"),
+                        ]],
+                    ],
+                    'fields' => 'userEnteredValue,userEnteredFormat,note',
+                ],
+            ],
+            [
+                'updateSheetProperties' => [
+                    'properties' => ['sheetId' => $sheetId, 'gridProperties' => ['frozenRowCount' => 4]],
+                    'fields' => 'gridProperties.frozenRowCount',
+                ],
+            ],
+            ...$widthRequests,
+            ...self::dateFilterCellRequests($sheetId, [1, 3]),
+        ];
+    }
+
+    /**
+     * Data rows of the given columns. INDIRECT pins the rows: plain references shift down whenever an
+     * order is appended with INSERT_ROWS, so a tab built before the first order would read empty rows.
+     */
+    private static function pinnedRange(string $tabName, string $firstColumn, string $lastColumn): string
+    {
+        $source = str_replace('"', '""', "'".str_replace("'", "''", $tabName)."'");
+
+        return "INDIRECT(\"{$source}!{$firstColumn}2:{$lastColumn}\")";
+    }
+
+    private static function dayExpression(string $dateRange, string $separator): string
+    {
+        return "LEFT(TEXT({$dateRange}{$separator}\"yyyy-mm-dd\"){$separator}10)";
+    }
+
+    /**
+     * Both days are inclusive. An empty filter cell leaves that side open.
+     */
+    private static function periodCondition(string $dayExpr, string $fromCell, string $toCell, string $s): string
+    {
+        return "({$dayExpr}>=IF({$fromCell}=\"\"{$s}\"\"{$s}TEXT({$fromCell}{$s}\"yyyy-mm-dd\")))"
+            ."*({$dayExpr}<=IF({$toCell}=\"\"{$s}\"9999-12-31\"{$s}TEXT({$toCell}{$s}\"yyyy-mm-dd\")))";
+    }
+
+    /**
+     * @return array<string, array{red: float|int, green: float|int, blue: float|int}>
+     */
+    private static function palette(): array
+    {
+        return [
+            'navy' => ['red' => round(7 / 255, 4), 'green' => round(42 / 255, 4), 'blue' => round(71 / 255, 4)],
+            'tint' => ['red' => round(237 / 255, 4), 'green' => round(245 / 255, 4), 'blue' => round(252 / 255, 4)],
+            'white' => ['red' => 1, 'green' => 1, 'blue' => 1],
+            'ink' => ['red' => round(6 / 255, 4), 'green' => round(35 / 255, 4), 'blue' => round(59 / 255, 4)],
+            'accent' => ['red' => 0, 'green' => round(95 / 255, 4), 'blue' => round(153 / 255, 4)],
+            'border' => ['red' => round(127 / 255, 4), 'green' => round(166 / 255, 4), 'blue' => round(201 / 255, 4)],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function dateFilterFormat(): array
+    {
+        ['tint' => $tint, 'accent' => $accent] = self::palette();
+
+        return [
+            'backgroundColor' => $tint,
+            'horizontalAlignment' => 'CENTER',
+            'textFormat' => ['bold' => true, 'foregroundColor' => $accent],
+            // Spell out the month so day and month cannot be mixed up in any spreadsheet locale.
+            'numberFormat' => ['type' => 'DATE', 'pattern' => 'dd mmm yyyy'],
+        ];
+    }
+
+    /**
+     * Outline the date filter cells in row 2 and accept valid dates only, which also enables the date picker.
+     *
+     * @param  list<int>  $columns
+     * @return list<array<string, mixed>>
+     */
+    private static function dateFilterCellRequests(int $sheetId, array $columns): array
+    {
+        $border = ['style' => 'SOLID_MEDIUM', 'color' => self::palette()['accent']];
+        $requests = [];
+        foreach ($columns as $column) {
+            $range = ['sheetId' => $sheetId, 'startRowIndex' => 1, 'endRowIndex' => 2, 'startColumnIndex' => $column, 'endColumnIndex' => $column + 1];
+            $requests[] = ['updateBorders' => ['range' => $range, 'top' => $border, 'bottom' => $border, 'left' => $border, 'right' => $border]];
+            // Fixed width: a date that does not fit its column is shown as "###".
+            $requests[] = self::columnWidthRequest($sheetId, $column, 130);
+            $requests[] = [
+                'setDataValidation' => [
+                    'range' => $range,
+                    'rule' => [
+                        'condition' => ['type' => 'DATE_IS_VALID'],
+                        'inputMessage' => 'Isi dengan tanggal yang valid.',
+                        'strict' => true,
+                    ],
+                ],
+            ];
+        }
+
+        return $requests;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function columnWidthRequest(int $sheetId, int $column, int $width): array
+    {
+        return [
+            'updateDimensionProperties' => [
+                'range' => ['sheetId' => $sheetId, 'dimension' => 'COLUMNS', 'startIndex' => $column, 'endIndex' => $column + 1],
+                'properties' => ['pixelSize' => $width],
+                'fields' => 'pixelSize',
+            ],
+        ];
+    }
+
+    private function resolveDateTabName(): ?string
+    {
+        $raw = trim((string) config('services.google_sheets.date_tab', 'DATA_PER_TANGGAL'));
+
+        return $raw !== '' ? self::sanitizeSheetTitle($raw) : null;
+    }
+
+    private function ensureDateTab(string $token, string $spreadsheetId, string $dateTabName, string $allTabName, bool $rebuild = false): void
+    {
+        $this->ensureFormulaTab(
+            $token,
+            $spreadsheetId,
+            $dateTabName,
+            2,
+            static fn (int $sheetId, string $locale): array => self::buildDateTabBatchRequests($sheetId, $allTabName, $locale),
+            $rebuild,
+        );
+    }
+
+    private function ensureRekapSalesTab(string $token, string $spreadsheetId, string $rekapTabName, string $allTabName, bool $rebuild = false): void
+    {
+        $this->ensureFormulaTab(
+            $token,
+            $spreadsheetId,
+            $rekapTabName,
+            1,
+            static fn (int $sheetId, string $locale): array => self::buildRekapSalesBatchRequests($sheetId, $allTabName, $locale),
+            $rebuild,
+        );
+    }
+
+    /**
+     * Create a formula-driven tab once, or rewrite its formulas and formatting when $rebuild is set.
+     *
+     * @param  callable(int, string): list<array<string, mixed>>  $buildRequests  Receives the sheet ID and spreadsheet locale.
+     */
+    private function ensureFormulaTab(
         string $token,
         string $spreadsheetId,
-        string $rekapTabName,
-        string $allTabName,
-        bool $rebuild = false
+        string $tabName,
+        int $position,
+        callable $buildRequests,
+        bool $rebuild
     ): void {
         $cacheKey = $this->tabListCacheKey($spreadsheetId);
 
         if (! $rebuild) {
             $cachedTabs = Cache::get($cacheKey);
-            if (is_array($cachedTabs) && in_array($rekapTabName, $cachedTabs, true)) {
+            if (is_array($cachedTabs) && in_array($tabName, $cachedTabs, true)) {
                 return;
             }
         }
 
-        $lock = Cache::lock('gsheet-tab-write:'.sha1($spreadsheetId.'|'.$rekapTabName), 30);
+        $lock = Cache::lock('gsheet-tab-write:'.sha1($spreadsheetId.'|'.$tabName), 30);
         $lock->block(5);
 
         try {
@@ -660,7 +817,7 @@ class GoogleSheetsClient
                         continue;
                     }
                     $existingTabs[] = $title;
-                    if ($title === $rekapTabName && isset($sheet['properties']['sheetId'])) {
+                    if ($title === $tabName && isset($sheet['properties']['sheetId'])) {
                         $existingSheetId = (int) $sheet['properties']['sheetId'];
                     }
                 }
@@ -681,8 +838,8 @@ class GoogleSheetsClient
                             [
                                 'addSheet' => [
                                     'properties' => [
-                                        'title' => $rekapTabName,
-                                        'index' => 1,
+                                        'title' => $tabName,
+                                        'index' => $position,
                                     ],
                                 ],
                             ],
@@ -692,16 +849,16 @@ class GoogleSheetsClient
 
                 $createdId = $createResponse->json('replies.0.addSheet.properties.sheetId');
                 if (! is_int($createdId)) {
-                    throw new GoogleSheetsException("Google Sheets tidak mengembalikan sheetId untuk tab {$rekapTabName}.");
+                    throw new GoogleSheetsException("Google Sheets tidak mengembalikan sheetId untuk tab {$tabName}.");
                 }
                 $existingSheetId = $createdId;
-                $existingTabs[] = $rekapTabName;
+                $existingTabs[] = $tabName;
             }
 
             $this->requestPost(
                 $token,
                 self::SHEETS_API_BASE.'/'.rawurlencode($spreadsheetId).':batchUpdate',
-                ['requests' => self::buildRekapSalesBatchRequests($existingSheetId, $allTabName, $locale)]
+                ['requests' => $buildRequests($existingSheetId, $locale)]
             );
 
             Cache::put($cacheKey, $existingTabs, now()->addMinutes(10));
@@ -727,19 +884,22 @@ class GoogleSheetsClient
             $this->ensureTabWithHeader($token, $spreadsheetId, $tabName);
 
             try {
-                $existingRow = $this->findExistingOrderRange($token, $spreadsheetId, $tabName, $orderTag);
-                if ($existingRow !== null) {
-                    return $existingRow;
+                $orderTags = $this->readOrderTags($token, $spreadsheetId, $tabName);
+                $rowIndex = array_search($orderTag, $orderTags, true);
+                if ($rowIndex !== false) {
+                    $rowNumber = $rowIndex + 1;
+
+                    return $this->formatA1Range($tabName, "A{$rowNumber}:W{$rowNumber}");
                 }
 
-                return $this->appendRow($token, $spreadsheetId, $tabName, $row);
+                return $this->appendRow($token, $spreadsheetId, $tabName, $row, isFirstRow: count($orderTags) <= 1);
             } catch (GoogleSheetsException $e) {
                 // If a tab was deleted manually in Google Sheets while cached, refresh metadata and recreate it once.
                 if ($e->httpStatus === 400 && str_contains(strtolower($e->getMessage()), 'unable to parse range')) {
                     Cache::forget($this->tabListCacheKey($spreadsheetId));
                     $this->ensureTabWithHeader($token, $spreadsheetId, $tabName, forceRefresh: true);
 
-                    return $this->appendRow($token, $spreadsheetId, $tabName, $row);
+                    return $this->appendRow($token, $spreadsheetId, $tabName, $row, isFirstRow: true);
                 }
 
                 throw $e;
@@ -870,12 +1030,13 @@ class GoogleSheetsClient
         ]);
     }
 
-    private function findExistingOrderRange(
-        string $token,
-        string $spreadsheetId,
-        string $tabName,
-        string $orderTag
-    ): ?string {
+    /**
+     * Column A of the tab, header included, so index 0 is row 1.
+     *
+     * @return list<string>
+     */
+    private function readOrderTags(string $token, string $spreadsheetId, string $tabName): array
+    {
         $range = $this->formatA1Range($tabName, 'A:A');
         $response = $this->requestGet(
             $token,
@@ -886,22 +1047,13 @@ class GoogleSheetsClient
         if (! is_array($values) || $values === []) {
             $this->writeHeaderRow($token, $spreadsheetId, $tabName);
 
-            return null;
+            return [];
         }
 
-        foreach ($values as $rowIndex => $rowValues) {
-            if (! is_array($rowValues)) {
-                continue;
-            }
-            $cell = trim((string) ($rowValues[0] ?? ''));
-            if ($cell === $orderTag) {
-                $rowNumber = $rowIndex + 1;
-
-                return $this->formatA1Range($tabName, "A{$rowNumber}:W{$rowNumber}");
-            }
-        }
-
-        return null;
+        return array_map(
+            static fn (mixed $row): string => is_array($row) ? trim((string) ($row[0] ?? '')) : '',
+            array_values($values),
+        );
     }
 
     /**
@@ -911,11 +1063,15 @@ class GoogleSheetsClient
         string $token,
         string $spreadsheetId,
         string $tabName,
-        array $row
+        array $row,
+        bool $isFirstRow
     ): string {
         $range = $this->formatA1Range($tabName, 'A:W');
+        // An inserted row copies the format of the row above it. Under the header that would paint
+        // every order in the header colors, so the first order fills the empty row 2 instead.
+        $insertOption = $isFirstRow ? 'OVERWRITE' : 'INSERT_ROWS';
         $url = self::SHEETS_API_BASE.'/'.rawurlencode($spreadsheetId).'/values/'.rawurlencode($range).':append'
-            .'?valueInputOption=RAW&insertDataOption=INSERT_ROWS';
+            .'?valueInputOption=RAW&insertDataOption='.$insertOption;
 
         $response = $this->requestPost($token, $url, [
             'majorDimension' => 'ROWS',

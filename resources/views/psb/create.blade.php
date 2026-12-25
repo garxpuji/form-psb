@@ -50,101 +50,140 @@ $psbFormConfig = [
     'ontScanUrl' => route('psb.scan-ont'),
     'csrfToken' => csrf_token(),
 ];
+
+$userInitials = collect(preg_split('/\s+/', trim((string) $user->name)) ?: [])
+    ->filter()
+    ->take(2)
+    ->map(fn ($part) => strtoupper(mb_substr($part, 0, 1)))
+    ->implode('') ?: 'GN';
+
+$photoItems = [
+    ['field' => 'foto_mac_ont', 'title' => 'MAC ONT', 'hint' => 'Label serial & MAC di belakang ONT', 'private' => false],
+    ['field' => 'foto_odp', 'title' => 'ODP', 'hint' => 'Port ODP & redaman OPM terpasang', 'private' => false],
+    ['field' => 'foto_kertas_registrasi', 'title' => 'Kertas registrasi', 'hint' => 'Formulir registrasi fisik pelanggan', 'private' => false],
+    ['field' => 'foto_ktp_pelanggan', 'title' => 'KTP pelanggan', 'hint' => ($ktpOcrEnabled ?? false) ? 'Otomatis scan nama & disimpan privat' : 'Disimpan terenkripsi privat', 'private' => true],
+    ['field' => 'foto_rumah_pelanggan', 'title' => 'Rumah pelanggan', 'hint' => 'Tampak depan lokasi pemasangan', 'private' => false],
+];
 @endphp
 
 <script id="psb-form-config" type="application/json">@json($psbFormConfig)</script>
 
-<div
-    class="min-h-screen pb-24 lg:pb-14"
-    x-data="psbFormApp()">
-    <header class="border-b border-[#124670] bg-[#072A47] text-white">
-        <div class="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-3 px-3.5 py-3 sm:px-6 lg:px-8">
-            <div class="flex items-center gap-3">
-                <span class="inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-lg bg-white p-1">
-                    <img
-                        src="{{ asset('images/gayuhnet-logo.png') }}"
-                        alt="Gayuhnet"
-                        width="480"
-                        height="420"
-                        class="h-full w-auto object-contain">
-                </span>
-                <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h1 class="text-base font-extrabold text-white sm:text-lg">{{ $user->name }}</h1>
-                        <span class="rounded border border-[#7DD3FC] bg-[#0B3B63] px-2 py-0.5 font-mono text-xs font-bold text-[#BAE6FD]">
-                            {{ strtoupper($user->role) }}
-                        </span>
-                    </div>
-                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#E0F2FE]">
-                        <span>Tujuan laporan Telegram:</span>
-                        @if (! $isNonTeam && $targetGroup)
-                        <span class="inline-flex items-center rounded bg-[#D1FAE5] px-2 py-0.5 font-mono text-xs font-bold text-[#065F46]">
-                            {{ $targetGroup->nama_grup }}
-                        </span>
-                        @else
-                        <span class="inline-flex items-center rounded bg-[#FEF3C7] px-2 py-0.5 font-mono text-xs font-bold text-[#78350F]">
-                            {{ $targetGroup?->nama_grup ?? 'ALL TEAM PSB' }} [NON-TIM PSB]
-                        </span>
-                        @endif
-                    </div>
-                </div>
+<div class="min-h-screen bg-[#F7F8FA] pb-24 lg:pb-12" x-data="psbFormApp()">
+    {{-- Compact Sticky Topbar --}}
+    <header class="sticky top-0 z-30 border-b border-[#E4E4E7] bg-white">
+        <div class="mx-auto flex min-h-[52px] w-full max-w-[1200px] items-center justify-between gap-3 px-4 py-2 sm:px-6">
+            <div class="flex min-w-0 items-center gap-2.5">
+                <a href="{{ route('psb.create') }}" class="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-[#18181B]">
+                    <span class="gn-mark" aria-hidden="true">
+                        <img src="{{ asset('images/gayuhnet-logo.png') }}" alt="" width="480" height="420">
+                    </span>
+                    <span>GayuhNet</span>
+                </a>
+                <span class="hidden text-[#D4D4D8] sm:inline" aria-hidden="true">/</span>
+                <span class="hidden truncate text-[13px] font-medium text-[#52525B] sm:inline">Pasang baru</span>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex shrink-0 items-center gap-2">
                 @if ($user->isAdmin())
                 <a
                     href="{{ route('admin.dashboard') }}"
-                    class="inline-flex min-h-[44px] items-center rounded-lg border border-[#7DD3FC] bg-[#005F99] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E]">
-                    Panel Admin NOC
+                    class="hidden min-h-[36px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-[13px] font-medium text-[#18181B] transition hover:bg-[#F4F4F5] sm:inline-flex">
+                    <x-gn-icon name="monitor" class="h-3.5 w-3.5 text-[#52525B]" />
+                    <span>Panel NOC</span>
                 </a>
                 @endif
 
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
+                <div class="relative" x-data="{ userMenuOpen: false }" @click.outside="userMenuOpen = false" @keydown.escape.window="userMenuOpen = false">
                     <button
-                        type="submit"
-                        class="inline-flex min-h-[44px] items-center rounded-lg border border-[#7DD3FC]/80 bg-[#0B3B63] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#991B1B] active:bg-[#7F1D1D]">
-                        Keluar
+                        type="button"
+                        @click="userMenuOpen = !userMenuOpen"
+                        :aria-expanded="userMenuOpen ? 'true' : 'false'"
+                        aria-haspopup="menu"
+                        aria-label="Menu akun {{ $user->name }}"
+                        class="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#E4E4E7] bg-white py-1 pl-1.5 pr-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                        <span class="inline-flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#EEF0FA] text-xs font-semibold text-[#393681]">
+                            {{ $userInitials }}
+                        </span>
+                        <span class="hidden max-w-[140px] truncate sm:inline">{{ $user->name }}</span>
+                        <x-gn-icon name="chevron-down" class="h-3.5 w-3.5 text-[#71717A]" />
                     </button>
-                </form>
+
+                    <div
+                        x-show="userMenuOpen"
+                        x-cloak
+                        role="menu"
+                        class="absolute right-0 top-[calc(100%+6px)] z-40 w-56 rounded-lg border border-[#E4E4E7] bg-white p-1.5 shadow-lg">
+                        <div class="mb-1 border-b border-[#E4E4E7] px-2.5 py-2">
+                            <div class="truncate text-[13px] font-semibold text-[#18181B]">{{ $user->name }}</div>
+                            <div class="mt-0.5 font-mono text-xs text-[#71717A]">{{ strtoupper($user->role) }}</div>
+                        </div>
+
+                        @if ($user->isAdmin())
+                        <a
+                            href="{{ route('admin.dashboard') }}"
+                            role="menuitem"
+                            class="flex min-h-[38px] w-full items-center gap-2 rounded-md px-2.5 text-[13px] text-[#18181B] transition hover:bg-[#F4F4F5]">
+                            <x-gn-icon name="monitor" class="h-4 w-4 text-[#52525B]" />
+                            <span>Panel Admin NOC</span>
+                        </a>
+                        @endif
+
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button
+                                type="submit"
+                                role="menuitem"
+                                class="flex min-h-[38px] w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] text-[#B91C1C] transition hover:bg-[#FEF2F2]">
+                                <x-gn-icon name="log-out" class="h-4 w-4" />
+                                <span>Keluar</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
 
-    <main class="mx-auto w-full max-w-[1600px] px-3.5 pt-4 sm:px-6 sm:pt-5 lg:px-8">
-        {{-- 3-Step Outdoor Completion Progress Bar --}}
-        <div class="mb-4 grid grid-cols-3 gap-2 rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-2.5 shadow-sm sm:gap-3 sm:p-3.5" aria-label="Progres Pengisian Formulir PSB">
-            <div class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs transition" :class="step1Complete() ? 'border-[#059669] bg-[#D1FAE5] text-[#065F46]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]'">
-                <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-extrabold" :class="step1Complete() ? 'bg-[#059669] text-white' : 'bg-[#005F99] text-white'" x-text="step1Complete() ? '✓' : '1'">1</span>
-                <div class="min-w-0">
-                    <div class="truncate font-extrabold sm:hidden">Data</div>
-                    <div class="hidden truncate font-extrabold sm:block">Pelanggan</div>
-                    <div class="hidden truncate text-[11px] sm:block">Nama, WA & GPS</div>
+    <main class="mx-auto w-full max-w-[1200px] px-4 pt-5 sm:px-6 sm:pt-6">
+        {{-- Page Title & Target Telegram Group --}}
+        <div class="mb-6 flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <h1 class="text-[22px] font-semibold tracking-tight text-[#18181B]">Pasang baru</h1>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-[#52525B]">
+                    <span>Laporan Telegram:</span>
+                    @if (! $isNonTeam && $targetGroup)
+                    <span class="inline-flex items-center rounded border border-[#D6DAF0] bg-[#EEF0FA] px-2 py-0.5 font-mono text-xs font-medium text-[#393681]">
+                        {{ $targetGroup->nama_grup }}
+                    </span>
+                    @else
+                    <span class="inline-flex items-center rounded border border-[#FDE68A] bg-[#FEFCE8] px-2 py-0.5 font-mono text-xs font-medium text-[#A16207]">
+                        {{ $targetGroup?->nama_grup ?? 'ALL TEAM PSB' }} [NON-TIM PSB]
+                    </span>
+                    @endif
                 </div>
             </div>
 
-            <div class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs transition" :class="step2Complete() ? 'border-[#059669] bg-[#D1FAE5] text-[#065F46]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]'">
-                <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-extrabold" :class="step2Complete() ? 'bg-[#059669] text-white' : 'bg-[#005F99] text-white'" x-text="step2Complete() ? '✓' : '2'">2</span>
-                <div class="min-w-0">
-                    <div class="truncate font-extrabold sm:hidden">Optik</div>
-                    <div class="hidden truncate font-extrabold sm:block">ODP & Optik</div>
-                    <div class="hidden truncate text-[11px] sm:block" x-text="step2Subtitle()">MAC / SN & Redaman dBm</div>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs transition" :class="uploadedPhotosCount() === 5 ? 'border-[#059669] bg-[#D1FAE5] text-[#065F46]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]'">
-                <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-extrabold" :class="uploadedPhotosCount() === 5 ? 'bg-[#059669] text-white' : 'bg-[#005F99] text-white'" x-text="uploadedPhotosCount() === 5 ? '✓' : '3'">3</span>
-                <div class="min-w-0">
-                    <div class="truncate font-extrabold" x-text="uploadedPhotosCount() + '/5 Foto'">0/5 Foto</div>
-                    <div class="hidden truncate text-[11px] sm:block">Kompresi Otomatis</div>
-                </div>
+            <div class="flex items-center gap-3 text-xs text-[#71717A] tabular-nums">
+                <span class="inline-flex items-center gap-1.5" :class="step1Complete() ? 'text-[#15803D] font-medium' : ''">
+                    <span class="h-1.5 w-1.5 rounded-full" :class="step1Complete() ? 'bg-[#15803D]' : 'bg-[#D4D4D8]'"></span>
+                    Pelanggan
+                </span>
+                <span class="inline-flex items-center gap-1.5" :class="step2Complete() ? 'text-[#15803D] font-medium' : ''">
+                    <span class="h-1.5 w-1.5 rounded-full" :class="step2Complete() ? 'bg-[#15803D]' : 'bg-[#D4D4D8]'"></span>
+                    Jaringan &amp; perangkat
+                </span>
+                <span class="inline-flex items-center gap-1.5" :class="uploadedPhotosCount() === 5 ? 'text-[#15803D] font-medium' : ''">
+                    <span class="h-1.5 w-1.5 rounded-full" :class="uploadedPhotosCount() === 5 ? 'bg-[#15803D]' : 'bg-[#D4D4D8]'"></span>
+                    <span x-text="uploadedPhotosCount() + '/5 foto'">0/5 foto</span>
+                </span>
             </div>
         </div>
 
+        {{-- Validation Error Summary --}}
         <template x-if="errorList().length > 0">
-            <div id="psb-error-summary" class="mb-4 rounded-xl border-2 border-[#DC2626] bg-[#FEE2E2] p-3.5 text-xs text-[#991B1B]" role="alert" tabindex="-1">
-                <div class="font-bold">Periksa kembali isian formulir PSB berikut (foto yang sudah Anda pilih tetap aman):</div>
-                <ul class="mt-1.5 list-inside list-disc space-y-1 font-semibold">
+            <div id="psb-error-summary" class="mb-5 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#B91C1C]" role="alert" tabindex="-1">
+                <div class="font-semibold">Periksa kembali isian berikut (foto yang sudah dipilih tetap tersimpan):</div>
+                <ul class="mt-1.5 list-inside list-disc space-y-0.5 text-xs">
                     <template x-for="(msg, index) in errorList()" :key="index">
                         <li x-text="msg"></li>
                     </template>
@@ -152,57 +191,54 @@ $psbFormConfig = [
             </div>
         </template>
 
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
             <form
                 x-ref="psbForm"
                 method="POST"
                 action="{{ route('psb.store') }}"
                 enctype="multipart/form-data"
                 @submit="handleFormSubmit($event)"
-                class="space-y-4 sm:space-y-5 lg:col-span-8"
+                class="space-y-8 lg:col-span-7 xl:col-span-8"
                 novalidate>
                 @csrf
 
-                <div class="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
-                    {{-- SECTION 1: CUSTOMER & LOCATION --}}
-                    <section class="flex flex-col justify-between rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5">
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between border-b border-[#7FA6C9] pb-2.5">
-                                <h2 class="text-[clamp(1rem,1.6vw,1.125rem)] font-extrabold text-[#06233B]">1. Data Pelanggan & Lokasi</h2>
-                                <span class="rounded bg-[#EDF5FC] px-2 py-0.5 font-mono text-xs font-bold text-[#005F99]">Wajib *</span>
-                            </div>
+                {{-- 01 PELANGGAN --}}
+                <section aria-labelledby="sec-pelanggan">
+                    <div class="mb-4 flex items-center gap-2 border-b border-[#E4E4E7] pb-2">
+                        <span class="font-mono text-xs font-semibold text-[#71717A]">01</span>
+                        <h2 id="sec-pelanggan" class="text-[15px] font-semibold text-[#18181B]">Pelanggan</h2>
+                    </div>
 
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <label for="nama_pelanggan" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                        Nama Pelanggan <span class="text-[#991B1B]">*</span>
+                                <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                                    <label for="nama_pelanggan" class="text-sm font-medium text-[#18181B]">
+                                        Nama pelanggan <span class="text-[#B91C1C]">*</span>
                                     </label>
                                     <div class="flex items-center gap-1.5">
                                         <span
                                             x-show="ktpNameLocked"
                                             x-cloak
-                                            class="inline-flex items-center rounded border border-[#059669] bg-[#D1FAE5] px-2 py-0.5 font-mono text-[11px] font-bold text-[#065F46]">
-                                            Terbaca dari KTP
+                                            class="inline-flex items-center rounded border border-[#BBF7D0] bg-[#F0FDF4] px-1.5 py-0.5 font-mono text-xs font-medium text-[#15803D]">
+                                            Dari KTP
                                         </span>
                                         <button
                                             x-show="ktpNameLocked"
                                             x-cloak
                                             type="button"
                                             @click="unlockKtpName()"
-                                            class="inline-flex min-h-[34px] items-center rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-2.5 py-1 text-[11px] font-bold text-[#06233B] transition hover:bg-[#E0F2FE]">
-                                            Koreksi Manual
+                                            class="inline-flex min-h-[32px] items-center rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                                            Koreksi
                                         </button>
                                         @if ($ktpOcrEnabled ?? false)
                                         <button
                                             type="button"
                                             @click="triggerKtpScan()"
                                             :disabled="scanningKtp"
-                                            class="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#005F99] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:opacity-60">
-                                            <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h3l2-2h4l2 2h3a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
-                                                <circle cx="12" cy="12" r="3" />
-                                            </svg>
-                                            <span x-text="scanningKtp ? 'Memindai KTP...' : 'Scan KTP'">Scan KTP</span>
+                                            class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
+                                            <x-gn-icon name="scan" class="h-3.5 w-3.5" />
+                                            <span x-text="scanningKtp ? 'Memindai...' : 'Scan KTP'">Scan KTP</span>
                                         </button>
                                         @endif
                                     </div>
@@ -215,22 +251,22 @@ $psbFormConfig = [
                                     :readonly="ktpNameLocked"
                                     required
                                     :aria-invalid="hasFieldError('nama_pelanggan') ? 'true' : 'false'"
-                                    placeholder="{{ ($ktpOcrEnabled ?? false) ? 'Klik Scan KTP atau ketik nama sesuai KTP' : 'Contoh: ASTONI / NURHAIDA' }}"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 text-sm font-semibold text-[#06233B]"
-                                    :class="hasFieldError('nama_pelanggan') ? 'border-[#DC2626] bg-[#FEF2F2]' : (ktpNameLocked ? 'border-[#059669] bg-[#ECFDF5]' : 'border-[#4A7396] bg-white')">
+                                    placeholder="{{ ($ktpOcrEnabled ?? false) ? 'Klik Scan KTP atau ketik nama sesuai KTP' : 'Nama sesuai KTP' }}"
+                                    class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                    :class="hasFieldError('nama_pelanggan') ? 'border-[#B91C1C] bg-[#FEF2F2]' : (ktpNameLocked ? 'border-[#BBF7D0] bg-[#F0FDF4]' : 'border-[#D4D4D8] bg-white')">
                                 <p
                                     x-show="ktpScanStatus !== ''"
                                     x-cloak
                                     aria-live="polite"
-                                    class="mt-1.5 text-xs font-bold"
-                                    :class="ktpScanTone === 'success' ? 'text-[#065F46]' : (ktpScanTone === 'warning' ? 'text-[#92400E]' : 'text-[#005F99]')"
+                                    class="mt-1.5 text-xs font-medium"
+                                    :class="ktpScanTone === 'success' ? 'text-[#15803D]' : (ktpScanTone === 'warning' ? 'text-[#A16207]' : 'text-[#393681]')"
                                     x-text="ktpScanStatus"></p>
-                                <p x-show="hasFieldError('nama_pelanggan')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('nama_pelanggan')"></p>
+                                <p x-show="hasFieldError('nama_pelanggan')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('nama_pelanggan')"></p>
                             </div>
 
                             <div>
-                                <label for="no_tlp" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    No. Telepon / WhatsApp <span class="text-[#991B1B]">*</span>
+                                <label for="no_tlp" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                    Nomor WhatsApp <span class="text-[#B91C1C]">*</span>
                                 </label>
                                 <input
                                     id="no_tlp"
@@ -240,238 +276,248 @@ $psbFormConfig = [
                                     x-model="noTlp"
                                     required
                                     :aria-invalid="hasFieldError('no_tlp') ? 'true' : 'false'"
-                                    placeholder="Contoh: 081234567890"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 text-sm font-semibold text-[#06233B]"
-                                    :class="hasFieldError('no_tlp') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                <p x-show="hasFieldError('no_tlp')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('no_tlp')"></p>
+                                    placeholder="08xx-xxxx-xxxx"
+                                    class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                    :class="hasFieldError('no_tlp') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                <p x-show="hasFieldError('no_tlp')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('no_tlp')"></p>
                             </div>
+                        </div>
 
-                            <div>
-                                <label for="alamat" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Alamat Pemasangan <span class="text-[#991B1B]">*</span>
+                        <div>
+                            <label for="alamat" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                Alamat pemasangan <span class="text-[#B91C1C]">*</span>
+                            </label>
+                            <textarea
+                                id="alamat"
+                                name="alamat"
+                                rows="2"
+                                x-model="alamat"
+                                required
+                                :aria-invalid="hasFieldError('alamat') ? 'true' : 'false'"
+                                placeholder="Jalan, RT/RW, desa atau patokan lokasi"
+                                class="block min-h-[68px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                :class="hasFieldError('alamat') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'"></textarea>
+                            <p x-show="hasFieldError('alamat')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('alamat')"></p>
+                        </div>
+
+                        <div>
+                            <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                                <label for="shareloc" class="text-sm font-medium text-[#18181B]">
+                                    Lokasi GPS / Shareloc <span class="text-[#B91C1C]">*</span>
                                 </label>
-                                <textarea
-                                    id="alamat"
-                                    name="alamat"
-                                    rows="2"
-                                    x-model="alamat"
-                                    required
-                                    :aria-invalid="hasFieldError('alamat') ? 'true' : 'false'"
-                                    placeholder="Tulis alamat rumah atau patokan lokasi pemasangan"
-                                    class="mt-1.5 block w-full rounded-lg border-[1.5px] px-3.5 py-2.5 text-sm font-semibold text-[#06233B]"
-                                    :class="hasFieldError('alamat') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'"></textarea>
-                                <p x-show="hasFieldError('alamat')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('alamat')"></p>
+                                <button
+                                    type="button"
+                                    @click="fetchCurrentGpsLocation()"
+                                    :disabled="fetchingGps"
+                                    class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
+                                    <x-gn-icon name="pin" class="h-3.5 w-3.5" />
+                                    <span x-text="fetchingGps ? 'Mengambil GPS...' : 'Ambil GPS'">Ambil GPS</span>
+                                </button>
                             </div>
+                            <input
+                                id="shareloc"
+                                name="shareloc"
+                                type="url"
+                                x-model="shareloc"
+                                required
+                                :aria-invalid="hasFieldError('shareloc') ? 'true' : 'false'"
+                                placeholder="https://www.google.com/maps?q=-6.924,110.203"
+                                class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-sm text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15"
+                                :class="hasFieldError('shareloc') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                            <p x-show="gpsStatus !== ''" x-cloak aria-live="polite" class="mt-1.5 text-xs font-medium" :class="gpsError ? 'text-[#B91C1C]' : 'text-[#15803D]'" x-text="gpsStatus"></p>
+                            <p x-show="hasFieldError('shareloc')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('shareloc')"></p>
+                        </div>
 
-                            <div class="rounded-xl border border-[#4A7396] bg-[#EDF5FC] p-3.5">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <label for="shareloc" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                        Link Shareloc / Koordinat GPS <span class="text-[#991B1B]">*</span>
-                                    </label>
-                                    <button
-                                        type="button"
-                                        @click="fetchCurrentGpsLocation()"
-                                        :disabled="fetchingGps"
-                                        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#005F99] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:opacity-60">
-                                        <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        </svg>
-                                        <span x-text="fetchingGps ? 'Mengambil GPS...' : 'Ambil Titik GPS Saat Ini'">Ambil Titik GPS Saat Ini</span>
-                                    </button>
-                                </div>
-                                <input
-                                    id="shareloc"
-                                    name="shareloc"
-                                    type="url"
-                                    x-model="shareloc"
-                                    required
-                                    :aria-invalid="hasFieldError('shareloc') ? 'true' : 'false'"
-                                    placeholder="https://www.google.com/maps?q=-6.200,106.816"
-                                    class="mt-2 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2 font-mono text-xs font-bold text-[#06233B]"
-                                    :class="hasFieldError('shareloc') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                <p x-show="gpsStatus !== ''" x-cloak class="mt-1.5 text-xs font-bold" :class="gpsError ? 'text-[#991B1B]' : 'text-[#065F46]'" x-text="gpsStatus"></p>
-                                <p x-show="hasFieldError('shareloc')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('shareloc')"></p>
-                            </div>
-
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label for="sales_id" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Kode Sales (Pilih Sales atau Tanpa Sales)
+                                <label for="sales_id" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                    Sales
                                 </label>
                                 <select
                                     id="sales_id"
                                     name="sales_id"
                                     x-model="selectedSalesId"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#06233B]">
-                                    <option value="">-- Tanpa Sales (Langsung / Kantor) --</option>
+                                    class="block min-h-[44px] w-full rounded-md border border-[#D4D4D8] bg-white px-3 py-2.5 text-base text-[#18181B] sm:text-sm">
+                                    <option value="">Tanpa sales (langsung / kantor)</option>
                                     @foreach ($salesList as $s)
                                     <option value="{{ $s->id }}">
-                                        {{ $s->kode_sales_pppoe }} - {{ $s->nama_sales }} (Queue: {{ $s->kode_sales_ip }})
+                                        {{ $s->kode_sales_pppoe }} — {{ $s->nama_sales }} ({{ $s->kode_sales_ip }})
                                     </option>
                                     @endforeach
                                 </select>
                             </div>
-                        </div>
-
-                        <div class="mt-5 border-t border-[#7FA6C9] pt-4">
-                            <label for="rekan_teknisi" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                Rekan Teknisi (Opsional)
-                            </label>
-                            <input
-                                id="rekan_teknisi"
-                                name="rekan_teknisi"
-                                type="text"
-                                x-model="rekanTeknisi"
-                                placeholder="Kosongkan jika sendiri (contoh: nopal)"
-                                class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#06233B]">
-                            <p class="mt-1.5 text-xs font-semibold text-[#2C5270]">
-                                Nama teknisi di laporan: <span class="font-mono font-bold text-[#06233B]" x-text="formattedTechnicianPreview()"></span>
-                            </p>
-                        </div>
-                    </section>
-
-                    {{-- SECTION 2: ODP, PACKAGE & OPTICAL TELEMETRY --}}
-                    <section class="space-y-4 rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5">
-                        <div class="border-b border-[#7FA6C9] pb-2.5">
-                            <h2 class="text-[clamp(1rem,1.6vw,1.125rem)] font-extrabold text-[#06233B]">2. ODP, Paket & Parameter Optik ONT</h2>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                            <div>
-                                <label for="odp_id" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Grup ODP (Ketik untuk Cari) <span class="text-[#991B1B]">*</span>
-                                </label>
-                                <div class="mt-1.5">
-                                    <select
-                                        id="odp_id"
-                                        name="odp_id"
-                                        required
-                                        x-ref="odpSelect"
-                                        @change="handleOdpChange($event.target.value)"
-                                        placeholder="Pilih grup ODP (misal: U, B, AA)...">
-                                        <option value="">-- Pilih Grup ODP --</option>
-                                        @foreach ($odps as $odp)
-                                        <option
-                                            value="{{ $odp->id }}"
-                                            data-status="{{ $odp->status_upgrade }}"
-                                            data-kode="{{ $odp->kode_odp }}"
-                                            @selected((string) old('odp_id') === (string) $odp->id)>
-                                            {{ $odp->nama_odp }} {{ $odp->status_upgrade === 'upgrade' ? '[PPPoE]' : '[IP]' }}
-                                        </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <p x-show="hasFieldError('odp_id')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('odp_id')"></p>
-                            </div>
 
                             <div>
-                                <label for="odp_detail" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Nomor / Detail ODP <span class="text-[#991B1B]">*</span>
-                                </label>
-                                <div class="mt-1.5 flex min-h-[46px] items-stretch overflow-hidden rounded-lg border-[1.5px]" :class="hasFieldError('odp_detail') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                    <span
-                                        class="inline-flex min-w-[44px] shrink-0 items-center justify-center border-r border-[#7FA6C9] bg-[#EDF5FC] px-2.5 font-mono text-sm font-extrabold text-[#005F99]"
-                                        x-text="currentOdp() ? currentOdp().nama_odp : '-'">-</span>
-                                    <input
-                                        id="odp_detail"
-                                        name="odp_detail"
-                                        type="text"
-                                        x-model="odpDetail"
-                                        @input="clearOdpDetailError()"
-                                        required
-                                        maxlength="50"
-                                        autocapitalize="characters"
-                                        spellcheck="false"
-                                        :aria-invalid="hasFieldError('odp_detail') ? 'true' : 'false'"
-                                        placeholder="Misal: 15A, 4, 16C"
-                                        class="block w-full border-0 bg-transparent px-3 py-2.5 font-mono text-sm font-bold uppercase text-[#06233B] focus:outline-none focus:ring-0">
-                                </div>
-                                <p x-show="hasFieldError('odp_detail')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('odp_detail')"></p>
-                            </div>
-                        </div>
-
-                        <template x-if="currentOdp()">
-                            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-3 py-2 text-xs">
-                                <div class="font-bold text-[#2C5270]">
-                                    ODP Lengkap:
-                                    <span class="font-mono font-extrabold text-[#06233B]" x-text="formattedOdpLabel()"></span>
-                                    <span x-show="port" x-cloak class="font-mono font-bold text-[#005F99]" x-text="' / Port ' + port"></span>
-                                </div>
-                                <span
-                                    x-show="currentOdp().status_upgrade === 'upgrade'"
-                                    class="inline-flex items-center rounded border border-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 font-mono font-bold text-[#075985]">
-                                    [PPPoE] Buat Secret Baru
-                                </span>
-                                <span
-                                    x-show="currentOdp().status_upgrade !== 'upgrade'"
-                                    class="inline-flex items-center rounded border border-[#D97706] bg-[#FEF3C7] px-2 py-0.5 font-mono font-bold text-[#78350F]">
-                                    [IP] Simple Queue + Static ARP
-                                </span>
-                            </div>
-                        </template>
-
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                            <div>
-                                <label for="port" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Port ODP (1-32) <span class="text-[#991B1B]">*</span>
+                                <label for="rekan_teknisi" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                    Rekan teknisi
                                 </label>
                                 <input
-                                    id="port"
-                                    name="port"
-                                    type="number"
-                                    inputmode="numeric"
-                                    min="1"
-                                    max="32"
-                                    x-model="port"
-                                    required
-                                    :aria-invalid="hasFieldError('port') ? 'true' : 'false'"
-                                    placeholder="1 s/d 32"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 font-mono text-sm font-bold text-[#06233B]"
-                                    :class="hasFieldError('port') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                <p x-show="hasFieldError('port')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('port')"></p>
+                                    id="rekan_teknisi"
+                                    name="rekan_teknisi"
+                                    type="text"
+                                    x-model="rekanTeknisi"
+                                    placeholder="Opsional (kosongkan jika sendiri)"
+                                    class="block min-h-[44px] w-full rounded-md border border-[#D4D4D8] bg-white px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
+                                <p class="mt-1 text-xs text-[#71717A]">
+                                    Di laporan: <span class="font-mono text-[#18181B]" x-text="formattedTechnicianPreview()"></span>
+                                </p>
                             </div>
+                        </div>
+                    </div>
+                </section>
 
-                            <div>
-                                <label for="paket_id" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Paket Internet <span class="text-[#991B1B]">*</span>
+                {{-- 02 JARINGAN --}}
+                <section aria-labelledby="sec-jaringan">
+                    <div class="mb-4 flex items-center gap-2 border-b border-[#E4E4E7] pb-2">
+                        <span class="font-mono text-xs font-semibold text-[#71717A]">02</span>
+                        <h2 id="sec-jaringan" class="text-[15px] font-semibold text-[#18181B]">Jaringan</h2>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                            <div class="sm:col-span-5">
+                                <label for="odp_id" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                    Prefix ODP <span class="text-[#B91C1C]">*</span>
                                 </label>
                                 <select
-                                    id="paket_id"
-                                    name="paket_id"
-                                    x-model="selectedPaketId"
+                                    id="odp_id"
+                                    name="odp_id"
                                     required
-                                    :aria-invalid="hasFieldError('paket_id') ? 'true' : 'false'"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 text-sm font-semibold text-[#06233B]"
-                                    :class="hasFieldError('paket_id') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                    <option value="">-- Pilih Paket --</option>
-                                    @foreach ($pakets as $paket)
-                                    <option value="{{ $paket->id }}">
-                                        {{ $paket->nama_paket }} ({{ $paket->queue_max_limit }})
+                                    x-ref="odpSelect"
+                                    @change="handleOdpChange($event.target.value)"
+                                    placeholder="Cari prefix ODP (U, B, AA)...">
+                                    <option value="">-- Pilih Prefix ODP --</option>
+                                    @foreach ($odps as $odp)
+                                    <option
+                                        value="{{ $odp->id }}"
+                                        data-status="{{ $odp->status_upgrade }}"
+                                        data-kode="{{ $odp->kode_odp }}"
+                                        @selected((string) old('odp_id') === (string) $odp->id)>
+                                        {{ $odp->nama_odp }} {{ $odp->status_upgrade === 'upgrade' ? '[PPPoE]' : '[IP]' }}
                                     </option>
                                     @endforeach
                                 </select>
-                                <p x-show="hasFieldError('paket_id')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('paket_id')"></p>
+                                <p x-show="hasFieldError('odp_id')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('odp_id')"></p>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3 sm:col-span-7">
+                                <div>
+                                    <label for="odp_detail" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                        Detail ODP <span class="text-[#B91C1C]">*</span>
+                                    </label>
+                                    <div
+                                        class="flex min-h-[44px] items-stretch overflow-hidden rounded-md border transition focus-within:border-[#393681] focus-within:ring-2 focus-within:ring-[#393681]/15"
+                                        :class="hasFieldError('odp_detail') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                        <span
+                                            class="inline-flex min-w-[40px] shrink-0 items-center justify-center border-r border-[#E4E4E7] bg-[#F2F3F7] px-2 font-mono text-sm font-semibold text-[#393681]"
+                                            x-text="currentOdp() ? currentOdp().nama_odp : '-'">-</span>
+                                        <input
+                                            id="odp_detail"
+                                            name="odp_detail"
+                                            type="text"
+                                            x-model="odpDetail"
+                                            @input="clearOdpDetailError()"
+                                            required
+                                            maxlength="50"
+                                            autocapitalize="characters"
+                                            spellcheck="false"
+                                            :aria-invalid="hasFieldError('odp_detail') ? 'true' : 'false'"
+                                            placeholder="15A, 4, 16C"
+                                            class="block w-full border-0 bg-transparent px-3 py-2.5 font-mono text-base uppercase text-[#18181B] focus:outline-none sm:text-sm">
+                                    </div>
+                                    <p x-show="hasFieldError('odp_detail')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('odp_detail')"></p>
+                                </div>
+
+                                <div>
+                                    <label for="port" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                        Port (1–32) <span class="text-[#B91C1C]">*</span>
+                                    </label>
+                                    <input
+                                        id="port"
+                                        name="port"
+                                        type="number"
+                                        inputmode="numeric"
+                                        min="1"
+                                        max="32"
+                                        x-model="port"
+                                        required
+                                        :aria-invalid="hasFieldError('port') ? 'true' : 'false'"
+                                        placeholder="1–32"
+                                        class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                        :class="hasFieldError('port') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                    <p x-show="hasFieldError('port')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('port')"></p>
+                                </div>
                             </div>
                         </div>
 
                         <div>
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <label for="mac_address" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    <span x-text="deviceIdentifierLabel()">MAC Address / SN ONT</span> <span class="text-[#991B1B]">*</span>
+                            <label for="paket_id" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                Paket internet <span class="text-[#B91C1C]">*</span>
+                            </label>
+                            <select
+                                id="paket_id"
+                                name="paket_id"
+                                x-model="selectedPaketId"
+                                required
+                                :aria-invalid="hasFieldError('paket_id') ? 'true' : 'false'"
+                                class="block min-h-[44px] w-full rounded-md border bg-white px-3 py-2.5 text-base text-[#18181B] sm:text-sm"
+                                :class="hasFieldError('paket_id') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8]'">
+                                <option value="">-- Pilih Paket --</option>
+                                @foreach ($pakets as $paket)
+                                <option value="{{ $paket->id }}">
+                                    {{ $paket->nama_paket }} ({{ $paket->queue_max_limit }})
+                                </option>
+                                @endforeach
+                            </select>
+                            <p x-show="hasFieldError('paket_id')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('paket_id')"></p>
+                        </div>
+
+                        <template x-if="currentOdp()">
+                            <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E4E4E7] bg-[#F2F3F7] px-3 py-2.5 text-xs" aria-live="polite">
+                                <div>
+                                    <span class="text-[#71717A]">ODP lengkap:</span>
+                                    <span class="ml-1 font-mono text-[13px] font-semibold text-[#18181B]" x-text="formattedOdpLabel()"></span>
+                                    <span x-show="port" x-cloak class="font-mono text-[#52525B]" x-text="' · Port ' + port"></span>
+                                </div>
+                                <span
+                                    x-show="currentOdp().status_upgrade === 'upgrade'"
+                                    class="inline-flex items-center rounded border border-[#D6DAF0] bg-white px-2 py-0.5 font-mono text-xs font-medium text-[#393681]">
+                                    PPPoE · Secret Baru
+                                </span>
+                                <span
+                                    x-show="currentOdp().status_upgrade !== 'upgrade'"
+                                    class="inline-flex items-center rounded border border-[#FDE68A] bg-white px-2 py-0.5 font-mono text-xs font-medium text-[#A16207]">
+                                    IP Static · Simple Queue
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                </section>
+
+                {{-- 03 PERANGKAT --}}
+                <section aria-labelledby="sec-perangkat">
+                    <div class="mb-4 flex items-center gap-2 border-b border-[#E4E4E7] pb-2">
+                        <span class="font-mono text-xs font-semibold text-[#71717A]">03</span>
+                        <h2 id="sec-perangkat" class="text-[15px] font-semibold text-[#18181B]">Perangkat</h2>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                                <label for="mac_address" class="text-sm font-medium text-[#18181B]">
+                                    <span x-text="deviceIdentifierLabel()">MAC Address / SN ONT</span> <span class="text-[#B91C1C]">*</span>
                                 </label>
                                 <div class="flex items-center gap-1.5">
                                     <span
-                                        class="shrink-0 rounded border px-2 py-0.5 font-mono text-xs font-bold"
+                                        class="shrink-0 rounded border px-2 py-0.5 font-mono text-xs font-medium"
                                         :class="deviceIdentifierBadgeClass()"
                                         x-text="deviceIdentifierBadgeText()">PILIH ODP</span>
                                     <button
                                         type="button"
                                         @click="openOntScanner()"
                                         :disabled="scanningOnt"
-                                        class="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#005F99] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:opacity-60">
-                                        <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8" />
-                                        </svg>
+                                        class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
+                                        <x-gn-icon name="scan" class="h-3.5 w-3.5" />
                                         <span x-text="scanningOnt ? 'Memindai...' : ontScanButtonLabel()">Scan Barcode</span>
                                     </button>
                                 </div>
@@ -489,23 +535,23 @@ $psbFormConfig = [
                                 :aria-invalid="(macError !== '' || hasFieldError('mac_address')) ? 'true' : 'false'"
                                 :placeholder="deviceIdentifierPlaceholder()"
                                 placeholder="Pilih ODP dulu (MAC untuk non-upgrade, SN untuk upgrade)"
-                                class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 font-mono text-sm font-bold uppercase text-[#06233B]"
-                                :class="(macError !== '' || hasFieldError('mac_address')) ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
+                                class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base uppercase text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                :class="(macError !== '' || hasFieldError('mac_address')) ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
                             <p
                                 x-show="ontScanStatus !== ''"
                                 x-cloak
                                 aria-live="polite"
-                                class="mt-1.5 text-xs font-bold"
-                                :class="ontScanTone === 'success' ? 'text-[#065F46]' : (ontScanTone === 'warning' ? 'text-[#92400E]' : 'text-[#005F99]')"
+                                class="mt-1.5 text-xs font-medium"
+                                :class="ontScanTone === 'success' ? 'text-[#15803D]' : (ontScanTone === 'warning' ? 'text-[#A16207]' : 'text-[#393681]')"
                                 x-text="ontScanStatus"></p>
-                            <p x-show="macError !== ''" x-cloak aria-live="polite" class="mt-1 text-xs font-bold text-[#991B1B]" x-text="macError"></p>
-                            <p x-show="macError === '' && hasFieldError('mac_address')" x-cloak aria-live="polite" class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('mac_address')"></p>
+                            <p x-show="macError !== ''" x-cloak aria-live="polite" class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="macError"></p>
+                            <p x-show="macError === '' && hasFieldError('mac_address')" x-cloak aria-live="polite" class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('mac_address')"></p>
                         </div>
 
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label for="brand_router" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Brand Router / ONT <span class="text-[#991B1B]">*</span>
+                                <label for="brand_router" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                    Merek router / ONT <span class="text-[#B91C1C]">*</span>
                                 </label>
                                 <input
                                     id="brand_router"
@@ -515,8 +561,8 @@ $psbFormConfig = [
                                     required
                                     list="brand_router_presets"
                                     placeholder="ZTE F609 / Huawei"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 text-sm font-semibold text-[#06233B]"
-                                    :class="hasFieldError('brand_router') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
+                                    class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                    :class="hasFieldError('brand_router') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
                                 <datalist id="brand_router_presets">
                                     <option value="ZTE F609"></option>
                                     <option value="ZTE F670L"></option>
@@ -525,14 +571,14 @@ $psbFormConfig = [
                                     <option value="FiberHome HG6145D2"></option>
                                     <option value="Nokia G-2425G-A"></option>
                                 </datalist>
-                                <p x-show="hasFieldError('brand_router')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('brand_router')"></p>
+                                <p x-show="hasFieldError('brand_router')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('brand_router')"></p>
                             </div>
 
                             <div>
-                                <label for="jarak_kabel" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                    Jarak Kabel Dropcore <span class="text-[#991B1B]">*</span>
+                                <label for="jarak_kabel" class="mb-1.5 block text-sm font-medium text-[#18181B]">
+                                    Panjang kabel dropcore <span class="text-[#B91C1C]">*</span>
                                 </label>
-                                <div class="relative mt-1.5 flex items-center">
+                                <div class="relative flex items-center">
                                     <input
                                         id="jarak_kabel"
                                         name="jarak_kabel"
@@ -541,126 +587,159 @@ $psbFormConfig = [
                                         x-model="jarakKabel"
                                         @blur="normalizeDistanceUnit()"
                                         required
-                                        placeholder="Contoh: 120m"
-                                        class="block min-h-[46px] w-full rounded-lg border-[1.5px] py-2.5 pl-3.5 pr-12 font-mono text-sm font-bold text-[#06233B]"
-                                        :class="hasFieldError('jarak_kabel') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                    <span class="pointer-events-none absolute right-3 font-mono text-xs font-bold text-[#2C5270]">meter</span>
+                                        placeholder="120m"
+                                        class="block min-h-[44px] w-full rounded-md border py-2.5 pl-3 pr-14 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                        :class="hasFieldError('jarak_kabel') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                    <span class="pointer-events-none absolute right-3 font-mono text-xs text-[#71717A]">meter</span>
                                 </div>
-                                <p x-show="hasFieldError('jarak_kabel')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('jarak_kabel')"></p>
+                                <p x-show="hasFieldError('jarak_kabel')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('jarak_kabel')"></p>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                            <div>
-                                <div class="flex items-center justify-between gap-1">
-                                    <label for="signal_odp" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                        Signal ODP (dBm) <span class="text-[#991B1B]">*</span>
-                                    </label>
-                                    <template x-if="opticalBadge(signalOdp)">
-                                        <span class="rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold" :class="opticalBadge(signalOdp).classes" x-text="opticalBadge(signalOdp).label"></span>
-                                    </template>
-                                </div>
-                                <input
-                                    id="signal_odp"
-                                    name="signal_odp"
-                                    type="text"
-                                    inputmode="decimal"
-                                    x-model="signalOdp"
-                                    @blur="signalOdp = normalizeOpticalValue(signalOdp)"
-                                    required
-                                    placeholder="Contoh: -17.4 dBm"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 font-mono text-sm font-bold text-[#06233B]"
-                                    :class="hasFieldError('signal_odp') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                <p x-show="hasFieldError('signal_odp')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('signal_odp')"></p>
-                            </div>
-
-                            <div>
-                                <div class="flex items-center justify-between gap-1">
-                                    <label for="signal_ont" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                                        Signal ONT (dBm) <span class="text-[#991B1B]">*</span>
-                                    </label>
-                                    <template x-if="opticalBadge(signalOnt)">
-                                        <span class="rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold" :class="opticalBadge(signalOnt).classes" x-text="opticalBadge(signalOnt).label"></span>
-                                    </template>
-                                </div>
-                                <input
-                                    id="signal_ont"
-                                    name="signal_ont"
-                                    type="text"
-                                    inputmode="decimal"
-                                    x-model="signalOnt"
-                                    @blur="signalOnt = normalizeOpticalValue(signalOnt)"
-                                    required
-                                    placeholder="Contoh: -18.2 dBm"
-                                    class="mt-1.5 block min-h-[46px] w-full rounded-lg border-[1.5px] px-3.5 py-2.5 font-mono text-sm font-bold text-[#06233B]"
-                                    :class="hasFieldError('signal_ont') ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#4A7396] bg-white'">
-                                <p x-show="hasFieldError('signal_ont')" x-cloak class="mt-1 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('signal_ont')"></p>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-
-                {{-- SECTION 3: 5 MANDATORY INSTALLATION PHOTOS WITH AUTO-COMPRESSION --}}
-                <section class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#7FA6C9] pb-2.5">
                         <div>
-                            <h2 class="text-[clamp(1rem,1.6vw,1.125rem)] font-extrabold text-[#06233B]">3. Lampiran 5 Foto Wajib Instalasi</h2>
-                            <p class="text-xs font-medium text-[#2C5270]">Foto kamera dikompresi otomatis di perangkat Anda agar hemat kuota & cepat terkirim di jaringan lapangan.</p>
+                            <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                                <div>
+                                    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                                        <label for="signal_odp" class="text-sm font-medium text-[#18181B]">
+                                            Redaman ODP <span class="text-[#B91C1C]">*</span>
+                                        </label>
+                                        <template x-if="opticalBadge(signalOdp)">
+                                            <span class="rounded border px-1.5 py-0.5 font-mono text-xs font-medium" :class="opticalBadge(signalOdp).classes" x-text="opticalBadge(signalOdp).label"></span>
+                                        </template>
+                                    </div>
+                                    <input
+                                        id="signal_odp"
+                                        name="signal_odp"
+                                        type="text"
+                                        inputmode="decimal"
+                                        x-model="signalOdp"
+                                        @blur="signalOdp = normalizeOpticalValue(signalOdp)"
+                                        required
+                                        placeholder="-18.4 dBm"
+                                        class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                        :class="hasFieldError('signal_odp') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                    <p x-show="hasFieldError('signal_odp')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('signal_odp')"></p>
+                                </div>
+
+                                <div>
+                                    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                                        <label for="signal_ont" class="text-sm font-medium text-[#18181B]">
+                                            Redaman ONT <span class="text-[#B91C1C]">*</span>
+                                        </label>
+                                        <template x-if="opticalBadge(signalOnt)">
+                                            <span class="rounded border px-1.5 py-0.5 font-mono text-xs font-medium" :class="opticalBadge(signalOnt).classes" x-text="opticalBadge(signalOnt).label"></span>
+                                        </template>
+                                    </div>
+                                    <input
+                                        id="signal_ont"
+                                        name="signal_ont"
+                                        type="text"
+                                        inputmode="decimal"
+                                        x-model="signalOnt"
+                                        @blur="signalOnt = normalizeOpticalValue(signalOnt)"
+                                        required
+                                        placeholder="-20.1 dBm"
+                                        class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
+                                        :class="hasFieldError('signal_ont') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                    <p x-show="hasFieldError('signal_ont')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('signal_ont')"></p>
+                                </div>
+                            </div>
+                            <p class="mt-1.5 text-xs text-[#71717A]">Satuan dBm. Rentang normal -15 sampai -25 dBm.</p>
+                        </div>
+                    </div>
+                </section>
+
+                {{-- 04 DOKUMENTASI (5 MANDATORY PHOTOS) --}}
+                <section aria-labelledby="sec-dokumentasi">
+                    <div class="mb-2.5 flex items-center justify-between gap-2 border-b border-[#E4E4E7] pb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-semibold text-[#71717A]">04</span>
+                            <h2 id="sec-dokumentasi" class="text-[15px] font-semibold text-[#18181B]">Dokumentasi</h2>
                         </div>
                         <span
-                            class="inline-flex items-center rounded-md border px-2.5 py-1 font-mono text-xs font-bold"
-                            :class="uploadedPhotosCount() === 5 ? 'border-[#059669] bg-[#D1FAE5] text-[#065F46]' : 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]'"
-                            x-text="uploadedPhotosCount() + '/5 FOTO SIAP'"></span>
+                            class="font-mono text-[13px] font-semibold tabular-nums"
+                            :class="uploadedPhotosCount() === 5 ? 'text-[#15803D]' : 'text-[#393681]'"
+                            x-text="uploadedPhotosCount() + '/5'">0/5</span>
                     </div>
 
-                    @php
-                    $photoItems = [
-                        ['field' => 'foto_mac_ont', 'title' => '1. Foto MAC ONT', 'hint' => 'Label serial & MAC di belakang ONT'],
-                        ['field' => 'foto_odp', 'title' => '2. Foto ODP', 'hint' => 'Port ODP & redaman OPM terpasang'],
-                        ['field' => 'foto_kertas_registrasi', 'title' => '3. Foto Kertas Registrasi', 'hint' => 'Formulir registrasi fisik pelanggan'],
-                        ['field' => 'foto_ktp_pelanggan', 'title' => '4. Foto KTP Pelanggan', 'hint' => ($ktpOcrEnabled ?? false) ? 'Otomatis scan nama & disimpan privat' : 'Disimpan terenkripsi privat (bukan publik)'],
-                        ['field' => 'foto_rumah_pelanggan', 'title' => '5. Foto Rumah Pelanggan', 'hint' => 'Tampak depan rumah lokasi pasang'],
-                    ];
-                    @endphp
+                    <div class="mb-3 h-[3px] w-full overflow-hidden rounded-full bg-[#E4E4E7]" aria-hidden="true">
+                        <div
+                            class="h-full transition-all duration-200"
+                            :class="uploadedPhotosCount() === 5 ? 'bg-[#15803D]' : 'bg-[#393681]'"
+                            :style="`width: ${(uploadedPhotosCount() / 5) * 100}%`"></div>
+                    </div>
 
-                    <div class="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+                    <p class="mb-3 text-xs text-[#71717A]">
+                        Foto dikompresi otomatis di perangkat Anda agar hemat kuota saat di lapangan.
+                    </p>
+
+                    <div class="divide-y divide-[#E4E4E7] overflow-hidden rounded-lg border border-[#E4E4E7] bg-white">
                         @foreach ($photoItems as $item)
                         <div
-                            class="flex flex-col justify-between rounded-xl border-[1.5px] p-3.5 transition"
-                            :class="hasFieldError('{{ $item['field'] }}') ? 'border-[#DC2626] bg-[#FEF2F2]' : (photoPreviews['{{ $item['field'] }}'] ? 'border-[#059669] bg-[#EDF5FC]' : 'border-[#4A7396] bg-[#EDF5FC]')">
-                            <div>
-                                <div class="flex items-start justify-between gap-1.5">
-                                    <label for="{{ $item['field'] }}" class="text-xs font-extrabold uppercase text-[#06233B]">
-                                        @if ($item['field'] === 'foto_mac_ont')
-                                        <span x-text="photo1Title()">1. Foto MAC / SN ONT</span> <span class="text-[#991B1B]">*</span>
-                                        @else
-                                        {{ $item['title'] }} <span class="text-[#991B1B]">*</span>
-                                        @endif
-                                    </label>
-                                    <span
-                                        x-show="photoMeta['{{ $item['field'] }}']"
-                                        x-cloak
-                                        class="shrink-0 rounded border border-[#059669] bg-[#D1FAE5] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#065F46]"
-                                        x-text="photoMeta['{{ $item['field'] }}']">
-                                    </span>
-                                </div>
-                                @if ($item['field'] === 'foto_mac_ont')
-                                <p class="mt-0.5 text-xs font-medium text-[#2C5270]" x-text="photo1Hint()">{{ $item['hint'] }}</p>
-                                @else
-                                <p class="mt-0.5 text-xs font-medium text-[#2C5270]">{{ $item['hint'] }}</p>
-                                @endif
-
+                            class="flex items-center gap-3 px-3 py-2.5 transition"
+                            :class="hasFieldError('{{ $item['field'] }}') ? 'bg-[#FEF2F2]' : ''">
+                            {{-- Thumbnail Preview Slot --}}
+                            <div
+                                class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border"
+                                :class="photoPreviews['{{ $item['field'] }}'] ? 'border-[#CBD5E1] bg-[#F1F5F9]' : 'border-[#E4E4E7] bg-[#F7F8FA] text-[#71717A]'">
                                 <template x-if="photoPreviews['{{ $item['field'] }}']">
-                                    <div class="mt-2.5 overflow-hidden rounded-lg border border-[#4A7396] bg-white">
-                                        <img
-                                            :src="photoPreviews['{{ $item['field'] }}']"
-                                            alt="Pratinjau {{ $item['title'] }}"
-                                            class="h-32 w-full object-cover">
-                                    </div>
+                                    <img
+                                        :src="photoPreviews['{{ $item['field'] }}']"
+                                        alt="Pratinjau {{ $item['title'] }}"
+                                        class="h-full w-full object-cover">
+                                </template>
+                                <template x-if="!photoPreviews['{{ $item['field'] }}']">
+                                    <x-gn-icon name="plus" class="h-[18px] w-[18px]" />
                                 </template>
                             </div>
 
-                            <div class="mt-3">
+                            {{-- Photo Info & Status --}}
+                            <div class="min-w-0 flex-1">
+                                <div class="text-sm font-medium text-[#18181B]">
+                                    @if ($item['field'] === 'foto_mac_ont')
+                                    <span x-text="photo1Title().replace(/^1\.\s*Foto\s+/i, '')">MAC / SN ONT</span>
+                                    @else
+                                    {{ $item['title'] }}
+                                    @endif
+                                    <span class="text-[#B91C1C]">*</span>
+                                </div>
+
+                                <div
+                                    x-show="photoPreviews['{{ $item['field'] }}']"
+                                    x-cloak
+                                    class="mt-0.5 flex flex-wrap items-center gap-1 text-xs font-medium text-[#15803D]">
+                                    <x-gn-icon name="check" class="h-3.5 w-3.5" />
+                                    <span x-text="'Tersedia · ' + (photoMeta['{{ $item['field'] }}'] || 'Siap') + '{{ $item['private'] ? ' · Privat' : '' }}'"></span>
+                                </div>
+
+                                <div
+                                    x-show="!photoPreviews['{{ $item['field'] }}']"
+                                    class="mt-0.5 flex items-center gap-1 text-xs text-[#71717A]">
+                                    @if ($item['private'])
+                                    <x-gn-icon name="lock" class="h-3 w-3 shrink-0 text-[#52525B]" />
+                                    @endif
+                                    @if ($item['field'] === 'foto_mac_ont')
+                                    <span class="truncate" x-text="photo1Hint()">{{ $item['hint'] }}</span>
+                                    @else
+                                    <span class="truncate">{{ $item['hint'] }}</span>
+                                    @endif
+                                </div>
+
+                                @if ($item['field'] === 'foto_ktp_pelanggan' && ($ktpOcrEnabled ?? false))
+                                <p
+                                    x-show="ktpScanStatus !== ''"
+                                    x-cloak
+                                    aria-live="polite"
+                                    class="mt-1 text-xs font-medium"
+                                    :class="ktpScanTone === 'success' ? 'text-[#15803D]' : (ktpScanTone === 'warning' ? 'text-[#A16207]' : 'text-[#393681]')"
+                                    x-text="ktpNameLocked && namaPelanggan ? ('Nama terbaca: ' + namaPelanggan) : ktpScanStatus"></p>
+                                @endif
+
+                                <p x-show="hasFieldError('{{ $item['field'] }}')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('{{ $item['field'] }}')"></p>
+                            </div>
+
+                            {{-- Native Accessible File Trigger --}}
+                            <div class="shrink-0">
                                 <input
                                     id="{{ $item['field'] }}"
                                     name="{{ $item['field'] }}"
@@ -668,101 +747,107 @@ $psbFormConfig = [
                                     accept="image/jpeg,image/png,image/webp"
                                     required
                                     @change="handlePhotoSelect($event, '{{ $item['field'] }}')"
-                                    class="block w-full text-xs font-semibold text-[#06233B] file:mr-2.5 file:min-h-[44px] file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#005F99] file:px-3.5 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-[#054A78]">
-                                @if ($item['field'] === 'foto_ktp_pelanggan' && ($ktpOcrEnabled ?? false))
-                                <p
-                                    x-show="ktpScanStatus !== ''"
-                                    x-cloak
-                                    aria-live="polite"
-                                    class="mt-1.5 text-xs font-bold"
-                                    :class="ktpScanTone === 'success' ? 'text-[#065F46]' : (ktpScanTone === 'warning' ? 'text-[#92400E]' : 'text-[#005F99]')"
-                                    x-text="ktpNameLocked && namaPelanggan ? ('Nama terbaca: ' + namaPelanggan) : ktpScanStatus"></p>
-                                @endif
-                                <p x-show="hasFieldError('{{ $item['field'] }}')" x-cloak class="mt-1.5 text-xs font-bold text-[#991B1B]" x-text="firstFieldError('{{ $item['field'] }}')"></p>
+                                    class="peer sr-only">
+                                <label
+                                    for="{{ $item['field'] }}"
+                                    class="inline-flex min-h-[40px] min-w-[68px] cursor-pointer items-center justify-center rounded-md border px-3 text-[13px] transition peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#393681]"
+                                    :class="photoPreviews['{{ $item['field'] }}'] ? 'border-[#D4D4D8] bg-white font-medium text-[#18181B] hover:bg-[#F4F4F5]' : 'border-[#D6DAF0] bg-[#EEF0FA] font-semibold text-[#393681] hover:bg-[#E2E5F6]'">
+                                    <span x-text="photoPreviews['{{ $item['field'] }}'] ? 'Ganti' : 'Ambil'">Ambil</span>
+                                </label>
                             </div>
                         </div>
                         @endforeach
                     </div>
                 </section>
 
-                {{-- SUBMIT ACTION & LIVE UPLOAD PROGRESS BAR --}}
-                <div class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm">
-                    <div x-show="submitting" x-cloak class="mb-3.5">
-                        <div class="flex items-center justify-between text-xs font-bold text-[#06233B]">
-                            <span x-text="uploadProgress < 100 ? 'Mengunggah 5 Foto Dokumentasi...' : 'Menghubungi RouterOS MikroTik & Telegram...'"></span>
-                            <span class="font-mono" x-text="uploadProgress + '%'"></span>
+                {{-- SUBMIT ACTION & UPLOAD PROGRESS --}}
+                <div class="pt-1">
+                    <div x-show="submitting" x-cloak class="mb-3 rounded-md border border-[#E4E4E7] bg-white p-3">
+                        <div class="flex items-center justify-between text-xs font-medium text-[#18181B]">
+                            <span x-text="uploadProgress < 100 ? 'Mengunggah 5 foto dokumentasi...' : 'Menghubungi RouterOS MikroTik & Telegram...'"></span>
+                            <span class="font-mono tabular-nums text-[#393681]" x-text="uploadProgress + '%'"></span>
                         </div>
-                        <div class="mt-1.5 h-3 w-full overflow-hidden rounded-full border border-[#4A7396] bg-[#EDF5FC]">
+                        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E4E7]">
                             <div
-                                class="h-full bg-[#005F99] transition-all duration-200"
+                                class="h-full bg-[#393681] transition-all duration-200"
                                 :style="`width: ${uploadProgress}%`"></div>
                         </div>
                     </div>
 
-                    <div class="sm:flex sm:items-center sm:justify-between sm:gap-4">
-                        <div class="mb-3 text-xs font-medium text-[#2C5270] sm:mb-0">
-                            Pastikan titik Shareloc, redaman optik, dan kelima foto dokumentasi sudah sesuai sebelum dikirim.
-                        </div>
-                        <button
-                            type="submit"
-                            :disabled="submitting || compressingCount > 0 || scanningKtp || scanningOnt"
-                            class="flex min-h-[50px] w-full shrink-0 items-center justify-center gap-2.5 rounded-xl bg-[#005F99] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-                            <svg
-                                x-show="submitting || compressingCount > 0 || scanningKtp || scanningOnt"
-                                x-cloak
-                                class="h-5 w-5 animate-spin text-white"
-                                xmlns="http://www.w3.org/2000/svg"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                            </svg>
-                            <span x-text="compressingCount > 0 ? 'Mengompresi Foto...' : (scanningKtp ? 'Membaca Nama KTP...' : (scanningOnt ? 'Memindai MAC / SN ONT...' : (submitting ? 'Memproses Konfigurasi PSB...' : 'Kirim Data PSB & Buat Konfigurasi MikroTik')))">
-                                Kirim Data PSB & Buat Konfigurasi MikroTik
-                            </span>
-                        </button>
-                    </div>
+                    <button
+                        type="submit"
+                        :disabled="submitting || compressingCount > 0 || scanningKtp || scanningOnt"
+                        class="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-md bg-[#393681] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#2D296B] active:bg-[#242159] disabled:cursor-not-allowed disabled:opacity-60">
+                        <svg
+                            x-show="submitting || compressingCount > 0 || scanningKtp || scanningOnt"
+                            x-cloak
+                            class="h-4 w-4 animate-spin text-white"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                        </svg>
+                        <span x-text="compressingCount > 0 ? 'Mengompresi foto...' : (scanningKtp ? 'Membaca nama KTP...' : (scanningOnt ? 'Memindai MAC / SN ONT...' : (submitting ? 'Memproses konfigurasi PSB...' : 'Kirim data PSB')))">
+                            Kirim data PSB
+                        </span>
+                    </button>
                 </div>
             </form>
 
             {{-- DESKTOP STICKY TELEGRAM PREVIEW --}}
-            <aside class="hidden space-y-4 lg:col-span-4 lg:sticky lg:top-5 lg:block">
-                <div class="rounded-2xl border-2 border-[#072A47] bg-[#072A47] p-4 text-white shadow-sm sm:p-5">
-                    <div class="flex items-center justify-between border-b border-[#174E7C] pb-3">
-                        <h2 class="text-base font-extrabold text-white">Pratinjau Laporan Telegram</h2>
-                        <span class="rounded border border-[#7DD3FC] bg-[#005F99] px-2 py-0.5 font-mono text-xs font-bold text-white">
-                            [AUTO-NOC]
-                        </span>
+            <aside class="hidden lg:col-span-5 lg:sticky lg:top-[72px] lg:block xl:col-span-4">
+                <div class="rounded-lg border border-[#E4E4E7] bg-white p-4">
+                    <div class="flex items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
+                        <div>
+                            <h2 class="text-sm font-semibold text-[#18181B]">Pratinjau laporan Telegram</h2>
+                            <div class="mt-0.5 text-xs text-[#71717A]">
+                                Tujuan:
+                                <span class="font-mono text-[#52525B]">{{ $targetGroup?->nama_grup ?? 'ALL TEAM PSB' }}</span>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="copyPreviewToClipboard()"
+                            class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                            <x-gn-icon name="copy" class="h-3.5 w-3.5 text-[#52525B]" />
+                            <span x-text="copiedPreview ? 'Tersalin' : 'Salin'">Salin</span>
+                        </button>
                     </div>
 
                     <pre
-                        class="mt-3.5 overflow-x-auto rounded-xl border border-[#174E7C] bg-[#051F36] p-3.5 font-mono text-xs leading-relaxed text-[#E0F2FE]"
+                        class="mt-3 overflow-x-auto rounded-md border border-[#E4E4E7] bg-[#F7F8FA] p-3 font-mono text-xs leading-relaxed text-[#18181B]"
                         x-text="liveTelegramPreview()"></pre>
 
-                    <div class="mt-3.5 rounded-xl border border-[#174E7C] bg-[#0B3B63] p-3 text-xs text-[#E0F2FE]">
-                        <div class="font-bold text-white">Pengiriman Teks & 5 Foto Dokumentasi</div>
-                        <p class="mt-1 leading-relaxed">
-                            Aplikasi mengisi baris <code class="font-mono text-white">POE/IP</code> dengan username PPPoE atau IP Static dari MikroTik, lalu mengirimkannya bersama album 5 foto ke grup Telegram tim Anda.
-                        </p>
+                    <div class="mt-3 flex items-center justify-between border-t border-[#E4E4E7] pt-3 text-xs text-[#52525B]">
+                        <span>Dokumentasi siap</span>
+                        <span class="font-mono font-semibold tabular-nums text-[#18181B]" x-text="uploadedPhotosCount() + '/5 foto'">0/5 foto</span>
                     </div>
+                    <p class="mt-2 text-xs leading-relaxed text-[#71717A]">
+                        Baris <code class="font-mono text-[#18181B]">POE/IP</code> diisi otomatis setelah provisioning MikroTik, lalu dikirim bersama 5 foto ke Telegram tim.
+                    </p>
                 </div>
             </aside>
         </div>
     </main>
 
-    {{-- MOBILE STICKY BOTTOM BAR FOR INSTANT TELEGRAM PREVIEW --}}
-    <div class="fixed inset-x-0 bottom-0 z-30 border-t border-[#124670] bg-[#072A47] px-3.5 py-2.5 text-white shadow-lg lg:hidden">
-        <div class="mx-auto flex max-w-xl items-center justify-between gap-2">
-            <div class="min-w-0 text-xs">
-                <div class="font-extrabold text-white" x-text="uploadedPhotosCount() + '/5 Foto · ' + (currentOdp() ? (currentOdp().status_upgrade === 'upgrade' ? 'Mode PPPoE' : 'Mode Static IP') : 'ODP Belum Dipilih')"></div>
-                <div class="truncate text-[#BAE6FD]" x-text="namaPelanggan ? ('Pelanggan: ' + namaPelanggan) : 'Isi data & cek pratinjau Telegram'"></div>
+    {{-- MOBILE STICKY BOTTOM BAR --}}
+    <div class="fixed inset-x-0 bottom-0 z-30 border-t border-[#E4E4E7] bg-white px-4 py-2.5 lg:hidden">
+        <div class="mx-auto flex max-w-xl items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-2 text-[13px] text-[#52525B]">
+                <x-gn-icon name="camera" class="h-4 w-4 text-[#52525B]" />
+                <div class="min-w-0 truncate tabular-nums">
+                    <span class="font-medium text-[#18181B]" x-text="uploadedPhotosCount() + '/5 foto'">0/5 foto</span>
+                    <span class="text-[#71717A]" x-text="currentOdp() ? (' · ' + (currentOdp().status_upgrade === 'upgrade' ? 'PPPoE' : 'IP Static')) : ''"></span>
+                </div>
             </div>
             <button
                 type="button"
                 @click="showMobilePreview = true"
-                class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#7DD3FC] bg-[#005F99] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#054A78]">
-                <span>Cek Laporan</span>
+                class="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3.5 text-[13px] font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                <span>Pratinjau</span>
+                <x-gn-icon name="arrow-right" class="h-3.5 w-3.5" />
             </button>
         </div>
     </div>
@@ -773,33 +858,34 @@ $psbFormConfig = [
         x-cloak
         x-trap.inert.noscroll="showOntScannerModal"
         @keydown.escape.window="closeOntScanner()"
-        class="fixed inset-0 z-50 flex items-end justify-center bg-[#06233B]/85 p-3 sm:items-center"
+        class="fixed inset-0 z-50 flex items-end justify-center bg-[#18181B]/60 p-3 sm:items-center"
         role="dialog"
         aria-modal="true"
         aria-labelledby="ont-scanner-modal-title">
-        <div class="w-full max-w-md rounded-2xl border-2 border-[#005F99] bg-white p-4 shadow-2xl sm:p-5">
-            <div class="flex items-start justify-between gap-3 border-b border-[#7FA6C9] pb-3">
+        <div class="w-full max-w-md rounded-xl border border-[#E4E4E7] bg-white p-4 shadow-2xl sm:p-5">
+            <div class="flex items-start justify-between gap-3 border-b border-[#E4E4E7] pb-3">
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <h3 id="ont-scanner-modal-title" class="text-sm font-extrabold text-[#06233B]" x-text="ontScannerModalTitle()">Scan Barcode / QR ONT</h3>
+                        <h3 id="ont-scanner-modal-title" class="text-[15px] font-semibold text-[#18181B]" x-text="ontScannerModalTitle()">Scan Barcode / QR ONT</h3>
                         <span
-                            class="rounded border px-2 py-0.5 font-mono text-[11px] font-bold"
-                            :class="ontScanMode() === 'sn' ? 'border-[#0284C7] bg-[#E0F2FE] text-[#075985]' : (ontScanMode() === 'mac' ? 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]')"
+                            class="rounded border px-2 py-0.5 font-mono text-xs font-medium"
+                            :class="ontScanMode() === 'sn' ? 'border-[#D6DAF0] bg-[#EEF0FA] text-[#393681]' : (ontScanMode() === 'mac' ? 'border-[#FDE68A] bg-[#FEFCE8] text-[#A16207]' : 'border-[#E4E4E7] bg-[#F2F3F7] text-[#52525B]')"
                             x-text="ontScanMode() === 'sn' ? 'MODE SN' : (ontScanMode() === 'mac' ? 'MODE MAC' : 'AUTO MAC / SN')"></span>
                     </div>
-                    <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
+                    <p class="mt-1 text-xs text-[#52525B]">
                         Arahkan kamera ke barcode atau QR Code pada stiker belakang ONT.
                     </p>
                 </div>
                 <button
                     type="button"
                     @click="closeOntScanner()"
-                    class="min-h-[40px] shrink-0 rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-3 py-1.5 text-xs font-bold text-[#06233B] hover:bg-[#E0F2FE]">
-                    Tutup
+                    aria-label="Tutup scanner"
+                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                    <x-gn-icon name="x" class="h-[18px] w-[18px]" />
                 </button>
             </div>
 
-            <div class="relative mt-3 aspect-[4/3] w-full overflow-hidden rounded-xl border-2 border-[#072A47] bg-[#051F36]">
+            <div class="relative mt-3 aspect-[4/3] w-full overflow-hidden rounded-lg border border-[#E4E4E7] bg-[#202127]">
                 <video
                     x-ref="ontScannerVideo"
                     playsinline
@@ -808,31 +894,26 @@ $psbFormConfig = [
                     class="h-full w-full object-cover"
                     x-show="ontScannerCameraError === ''"></video>
 
-                {{-- Barcode targeting frame overlay --}}
                 <div
                     x-show="ontScannerCameraError === ''"
                     class="pointer-events-none absolute inset-0 flex items-center justify-center p-5">
-                    <div class="relative h-32 w-full max-w-[300px] rounded-xl border-2 border-[#38BDF8] shadow-[0_0_0_9999px_rgba(5,31,54,0.45)]">
-                        <span class="absolute -left-0.5 -top-0.5 h-5 w-5 rounded-tl-lg border-l-4 border-t-4 border-[#7DD3FC]"></span>
-                        <span class="absolute -right-0.5 -top-0.5 h-5 w-5 rounded-tr-lg border-r-4 border-t-4 border-[#7DD3FC]"></span>
-                        <span class="absolute -bottom-0.5 -left-0.5 h-5 w-5 rounded-bl-lg border-b-4 border-l-4 border-[#7DD3FC]"></span>
-                        <span class="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-br-lg border-b-4 border-r-4 border-[#7DD3FC]"></span>
-                        <div class="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 bg-[#38BDF8]/90"></div>
+                    <div class="relative h-32 w-full max-w-[300px] rounded-lg border border-[#F28B12]/80 shadow-[0_0_0_9999px_rgba(24,24,27,0.45)]">
+                        <span class="absolute -left-0.5 -top-0.5 h-5 w-5 rounded-tl-md border-l-2 border-t-2 border-white"></span>
+                        <span class="absolute -right-0.5 -top-0.5 h-5 w-5 rounded-tr-md border-r-2 border-t-2 border-white"></span>
+                        <span class="absolute -bottom-0.5 -left-0.5 h-5 w-5 rounded-bl-md border-b-2 border-l-2 border-white"></span>
+                        <span class="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-br-md border-b-2 border-r-2 border-white"></span>
+                        <div class="absolute inset-x-3 top-1/2 h-px -translate-y-1/2 bg-[#F28B12]"></div>
                     </div>
                 </div>
 
-                {{-- Fallback notice when camera stream is blocked/unavailable (e.g. non-HTTPS) --}}
                 <div
                     x-show="ontScannerCameraError !== ''"
                     x-cloak
                     class="flex h-full flex-col items-center justify-center p-5 text-center text-white">
-                    <svg class="h-10 w-10 text-[#7DD3FC]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h3l2-2h4l2 2h3a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
-                        <circle cx="12" cy="12" r="3" />
-                    </svg>
-                    <p class="mt-2.5 text-xs font-bold text-[#FEF3C7]" x-text="ontScannerCameraError"></p>
-                    <p class="mt-1 text-[11px] text-[#BAE6FD]">
-                        Anda tetap bisa memindai barcode/QR atau teks stiker menggunakan tombol "Scan dari Foto" di bawah.
+                    <x-gn-icon name="camera" class="h-9 w-9 text-[#A1A1AA]" />
+                    <p class="mt-2.5 text-xs font-medium text-[#FDE68A]" x-text="ontScannerCameraError"></p>
+                    <p class="mt-1 text-xs text-[#A1A1AA]">
+                        Gunakan tombol "Scan dari Foto" di bawah untuk membaca barcode atau teks stiker.
                     </p>
                 </div>
             </div>
@@ -841,8 +922,8 @@ $psbFormConfig = [
                 x-show="ontScannerModalStatus !== ''"
                 x-cloak
                 aria-live="polite"
-                class="mt-2.5 rounded-lg border px-3 py-2 text-xs font-bold"
-                :class="ontScannerModalTone === 'warning' ? 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]' : (ontScannerModalTone === 'error' ? 'border-[#DC2626] bg-[#FEE2E2] text-[#991B1B]' : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]')"
+                class="mt-2.5 rounded-md border px-3 py-2 text-xs font-medium"
+                :class="ontScannerModalTone === 'warning' ? 'border-[#FDE68A] bg-[#FEFCE8] text-[#A16207]' : (ontScannerModalTone === 'error' ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]' : 'border-[#E4E4E7] bg-[#F7F8FA] text-[#18181B]')"
                 x-text="ontScannerModalStatus"></p>
 
             <input
@@ -853,15 +934,15 @@ $psbFormConfig = [
                 class="hidden"
                 @change="handleOntPhotoScan($event)">
 
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
                     <button
                         x-show="ontScannerTorchSupported"
                         x-cloak
                         type="button"
                         @click="toggleOntScannerTorch()"
-                        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border-[1.5px] px-3.5 py-2 text-xs font-bold transition"
-                        :class="ontScannerTorchOn ? 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]' : 'border-[#4A7396] bg-[#EDF5FC] text-[#06233B] hover:bg-[#E0F2FE]'">
+                        class="inline-flex min-h-[42px] items-center rounded-md border px-3 text-xs font-medium transition"
+                        :class="ontScannerTorchOn ? 'border-[#FDE68A] bg-[#FEFCE8] text-[#A16207]' : 'border-[#D4D4D8] bg-white text-[#18181B] hover:bg-[#F4F4F5]'">
                         <span x-text="ontScannerTorchOn ? 'Senter: ON' : 'Senter: OFF'">Senter: OFF</span>
                     </button>
 
@@ -869,7 +950,7 @@ $psbFormConfig = [
                         type="button"
                         @click="$refs.ontPhotoScanInput.click()"
                         :disabled="scanningOnt"
-                        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#005F99] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E] disabled:opacity-60">
+                        class="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#393681] px-3.5 text-xs font-medium text-white transition hover:bg-[#2D296B] disabled:opacity-60">
                         <span x-text="scanningOnt ? 'Memindai Foto...' : 'Scan dari Foto'">Scan dari Foto</span>
                     </button>
                 </div>
@@ -877,36 +958,61 @@ $psbFormConfig = [
                 <button
                     type="button"
                     @click="closeOntScanner()"
-                    class="inline-flex min-h-[44px] items-center rounded-xl border-[1.5px] border-[#4A7396] bg-white px-3.5 py-2 text-xs font-bold text-[#06233B] hover:bg-[#EDF5FC]">
+                    class="inline-flex min-h-[42px] items-center rounded-md border border-[#D4D4D8] bg-white px-3.5 text-xs font-medium text-[#18181B] hover:bg-[#F4F4F5]">
                     Batal
                 </button>
             </div>
         </div>
     </div>
 
-    {{-- MOBILE TELEGRAM PREVIEW DRAWER --}}
+    {{-- MOBILE TELEGRAM PREVIEW BOTTOM SHEET --}}
     <div
         x-show="showMobilePreview"
         x-cloak
         x-trap.inert.noscroll="showMobilePreview"
         @keydown.escape.window="showMobilePreview = false"
-        class="fixed inset-0 z-50 flex items-end justify-center bg-[#06233B]/80 p-3 sm:items-center lg:hidden"
+        @click.self="showMobilePreview = false"
+        class="fixed inset-0 z-50 flex flex-col justify-end bg-[#18181B]/45 lg:hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="mobile-preview-title">
-        <div class="w-full max-w-lg rounded-2xl border-2 border-[#7DD3FC] bg-[#072A47] p-4 text-white shadow-2xl">
-            <div class="flex items-center justify-between border-b border-[#174E7C] pb-2.5">
-                <h3 id="mobile-preview-title" class="text-sm font-extrabold">Pratinjau Laporan Telegram [AUTO-NOC]</h3>
+        <div class="flex max-h-[82vh] w-full flex-col rounded-t-[14px] bg-white shadow-2xl">
+            <div class="mx-auto mb-1 mt-2.5 h-1 w-9 rounded-full bg-[#D4D4D8]" aria-hidden="true"></div>
+            <div class="flex items-center justify-between gap-2 border-b border-[#E4E4E7] px-4 pb-3 pt-1.5">
+                <div>
+                    <h3 id="mobile-preview-title" class="text-[15px] font-semibold text-[#18181B]">Pratinjau laporan Telegram</h3>
+                    <div class="mt-0.5 text-xs text-[#71717A]">
+                        Tujuan: <span class="font-mono text-[#52525B]">{{ $targetGroup?->nama_grup ?? 'ALL TEAM PSB' }}</span>
+                    </div>
+                </div>
                 <button
                     type="button"
                     @click="showMobilePreview = false"
-                    class="min-h-[44px] rounded-lg border border-[#7DD3FC] bg-[#0B3B63] px-3 py-1.5 text-xs font-bold text-white">
+                    aria-label="Tutup pratinjau"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5]">
+                    <x-gn-icon name="x" class="h-[18px] w-[18px]" />
+                </button>
+            </div>
+            <div class="overflow-y-auto px-4 py-3.5">
+                <pre
+                    class="whitespace-pre-wrap break-words rounded-md border border-[#E4E4E7] bg-[#F7F8FA] p-3 font-mono text-xs leading-relaxed text-[#18181B]"
+                    x-text="liveTelegramPreview()"></pre>
+            </div>
+            <div class="flex items-center gap-2 border-t border-[#E4E4E7] px-4 py-3">
+                <button
+                    type="button"
+                    @click="copyPreviewToClipboard()"
+                    class="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-[13px] font-medium text-[#18181B] hover:bg-[#F4F4F5]">
+                    <x-gn-icon name="copy" class="h-4 w-4 text-[#52525B]" />
+                    <span x-text="copiedPreview ? 'Tersalin' : 'Salin teks'">Salin teks</span>
+                </button>
+                <button
+                    type="button"
+                    @click="showMobilePreview = false"
+                    class="inline-flex min-h-[42px] items-center justify-center rounded-md bg-[#393681] px-5 text-[13px] font-medium text-white hover:bg-[#2D296B]">
                     Tutup
                 </button>
             </div>
-            <pre
-                class="mt-3 max-h-[60vh] overflow-auto rounded-xl border border-[#174E7C] bg-[#051F36] p-3 font-mono text-xs leading-relaxed text-[#E0F2FE]"
-                x-text="liveTelegramPreview()"></pre>
         </div>
     </div>
 
@@ -917,87 +1023,81 @@ $psbFormConfig = [
         x-cloak
         x-trap.inert.noscroll="showResultModal"
         @keydown.escape.window="showResultModal = false"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-[#06233B]/80 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/60 p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="psb-result-title">
-        <div class="w-full max-w-md rounded-2xl border-2 border-[#005F99] bg-white p-5 shadow-2xl sm:p-6">
+        <div class="w-full max-w-md rounded-xl border border-[#E4E4E7] bg-white p-5 shadow-2xl sm:p-6">
             @if (($psbResult['status_sync'] ?? '') === 'success')
             <div class="flex items-center gap-3">
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#059669] bg-[#D1FAE5] text-[#065F46]">
-                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
+                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]">
+                    <x-gn-icon name="check" class="h-5 w-5" />
                 </span>
                 <div>
-                    <h3 id="psb-result-title" class="text-base font-extrabold text-[#06233B]">Konfigurasi MikroTik Selesai</h3>
-                    <p class="text-xs font-medium text-[#2C5270]">
-                        {{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'Aplikasi telah membuat PPPoE Secret di router utama' : 'Aplikasi telah mengaktifkan Simple Queue dan Static ARP' }}
+                    <h3 id="psb-result-title" class="text-base font-semibold text-[#18181B]">Konfigurasi MikroTik selesai</h3>
+                    <p class="text-xs text-[#52525B]">
+                        {{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'PPPoE Secret berhasil dibuat di router utama.' : 'Simple Queue dan Static ARP berhasil diaktifkan.' }}
                     </p>
                 </div>
             </div>
 
-            <div class="mt-5 rounded-xl border-2 border-[#005F99] bg-[#EDF5FC] p-4">
-                <div class="text-xs font-bold uppercase tracking-wider text-[#2C5270]">
-                    {{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'Username PPPoE Pelanggan' : 'IP Address Static Pelanggan' }}
+            <div class="mt-4 rounded-lg border border-[#D6DAF0] bg-[#EEF0FA]/60 p-3.5">
+                <div class="text-xs font-medium text-[#52525B]">
+                    {{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'Username PPPoE pelanggan' : 'IP Address Static pelanggan' }}
                 </div>
-                <div class="mt-1.5 break-all font-mono text-lg font-extrabold text-[#06233B]">
+                <div class="mt-1 break-all font-mono text-base font-semibold text-[#18181B]">
                     {{ $psbResult['raw_poe_ip'] }}
                 </div>
 
                 <button
                     type="button"
                     @click="copyResultToClipboard()"
-                    class="mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#005F99] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E]">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                    </svg>
-                    <span x-text="copied ? 'Tersalin ke Clipboard!' : 'Salin POE / IP ke Clipboard'">Salin POE / IP ke Clipboard</span>
+                    class="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-[#393681] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-[#2D296B]">
+                    <x-gn-icon name="copy" class="h-4 w-4" />
+                    <span x-text="copied ? 'Tersalin ke clipboard' : 'Salin POE / IP'">Salin POE / IP</span>
                 </button>
             </div>
             @else
             <div class="flex items-center gap-3">
-                <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D97706] bg-[#FEF3C7] text-[#78350F]">
-                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
-                    </svg>
+                <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#FDE68A] bg-[#FEFCE8] text-[#A16207]">
+                    <x-gn-icon name="alert-triangle" class="h-5 w-5" />
                 </span>
                 <div>
-                    <h3 id="psb-result-title" class="text-base font-extrabold text-[#06233B]">Data PSB Tersimpan (Menunggu NOC)</h3>
-                    <p class="text-xs font-semibold text-[#78350F]">Aplikasi telah mengirim laporan ke Telegram dengan penanda CEK NOC.</p>
+                    <h3 id="psb-result-title" class="text-base font-semibold text-[#18181B]">Data PSB tersimpan (menunggu NOC)</h3>
+                    <p class="text-xs text-[#A16207]">Laporan telah dikirim ke Telegram dengan penanda CEK NOC.</p>
                 </div>
             </div>
 
-            <div class="mt-4 rounded-xl border-2 border-[#DC2626] bg-[#FEE2E2] p-4 text-xs text-[#991B1B]">
-                <div class="font-bold">{{ $psbResult['hasil_poe_ip'] }}</div>
+            <div class="mt-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-xs text-[#B91C1C]">
+                <div class="font-semibold">{{ $psbResult['hasil_poe_ip'] }}</div>
                 @if (! empty($psbResult['error_log']))
-                <div class="mt-1.5 font-mono text-xs">Pesan RouterOS: {{ $psbResult['error_log'] }}</div>
+                <div class="mt-1.5 font-mono">Pesan RouterOS: {{ $psbResult['error_log'] }}</div>
                 @else
-                <div class="mt-1.5 font-medium text-xs">Tim NOC telah menerima notifikasi otomatis untuk tindak lanjut konfigurasi.</div>
+                <div class="mt-1.5">Tim NOC telah menerima notifikasi otomatis untuk tindak lanjut konfigurasi.</div>
                 @endif
             </div>
             @endif
 
-            <dl class="mt-4 divide-y divide-[#7FA6C9] text-xs">
-                <div class="flex justify-between py-2">
-                    <dt class="font-semibold text-[#2C5270]">Pelanggan</dt>
-                    <dd class="font-bold text-[#06233B]">{{ $psbResult['nama_pelanggan'] }}</dd>
+            <dl class="mt-4 divide-y divide-[#E4E4E7] text-xs">
+                <div class="flex justify-between gap-3 py-2">
+                    <dt class="text-[#71717A]">Pelanggan</dt>
+                    <dd class="font-medium text-[#18181B]">{{ $psbResult['nama_pelanggan'] }}</dd>
                 </div>
-                <div class="flex justify-between py-2">
-                    <dt class="font-semibold text-[#2C5270]">ODP / Port</dt>
-                    <dd class="font-bold text-[#06233B]">{{ $psbResult['odp_nama'] }} / Port {{ $psbResult['port'] }}</dd>
+                <div class="flex justify-between gap-3 py-2">
+                    <dt class="text-[#71717A]">ODP / Port</dt>
+                    <dd class="font-mono font-medium text-[#18181B]">{{ $psbResult['odp_nama'] }} / Port {{ $psbResult['port'] }}</dd>
                 </div>
-                <div class="flex justify-between py-2">
-                    <dt class="font-semibold text-[#2C5270]">Paket / Sales</dt>
-                    <dd class="font-bold text-[#06233B]">{{ $psbResult['paket_nama'] }} / {{ $psbResult['sales_kode'] }}</dd>
+                <div class="flex justify-between gap-3 py-2">
+                    <dt class="text-[#71717A]">Paket / Sales</dt>
+                    <dd class="font-medium text-[#18181B]">{{ $psbResult['paket_nama'] }} / {{ $psbResult['sales_kode'] }}</dd>
                 </div>
-                <div class="flex justify-between py-2">
-                    <dt class="font-semibold text-[#2C5270]">{{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'SN ONT' : 'MAC Address' }}</dt>
-                    <dd class="font-mono font-bold text-[#06233B]">{{ $psbResult['mac_address'] }}</dd>
+                <div class="flex justify-between gap-3 py-2">
+                    <dt class="text-[#71717A]">{{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'SN ONT' : 'MAC Address' }}</dt>
+                    <dd class="font-mono font-medium text-[#18181B]">{{ $psbResult['mac_address'] }}</dd>
                 </div>
-                <div class="flex justify-between py-2">
-                    <dt class="font-semibold text-[#2C5270]">Teknisi</dt>
-                    <dd class="font-bold text-[#06233B]">{{ $psbResult['nama_teknisi'] }}</dd>
+                <div class="flex justify-between gap-3 py-2">
+                    <dt class="text-[#71717A]">Teknisi</dt>
+                    <dd class="font-medium text-[#18181B]">{{ $psbResult['nama_teknisi'] }}</dd>
                 </div>
             </dl>
 
@@ -1005,8 +1105,8 @@ $psbFormConfig = [
                 <button
                     type="button"
                     @click="showResultModal = false"
-                    class="flex min-h-[46px] w-full items-center justify-center rounded-xl border-[1.5px] border-[#4A7396] bg-[#EDF5FC] px-4 py-2.5 text-sm font-bold text-[#06233B] hover:bg-[#E0F2FE] active:bg-[#D0E6F8]">
-                    Tutup & Input Pelanggan Berikutnya
+                    class="flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#D4D4D8] bg-white px-4 py-2.5 text-[13px] font-medium text-[#18181B] hover:bg-[#F4F4F5]">
+                    Tutup &amp; input pelanggan berikutnya
                 </button>
             </div>
         </div>

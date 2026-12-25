@@ -1,5 +1,6 @@
 import './bootstrap';
 import './psb-form';
+import './noc-shell';
 import { initLiveSearchSelects } from './live-search-select';
 import Alpine from 'alpinejs';
 import focus from '@alpinejs/focus';

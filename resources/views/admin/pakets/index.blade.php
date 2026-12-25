@@ -1,180 +1,210 @@
 @extends('layouts.admin', ['title' => 'Master Data Paket Internet'])
 
 @section('content')
-<div class="space-y-4 sm:space-y-5" x-data="{ editingPaket: null }">
-    <div class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5">
-        <h1 class="text-[clamp(1.125rem,2vw,1.35rem)] font-extrabold text-[#06233B]">Master Data Paket Internet</h1>
-        <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
-            Atur daftar paket kecepatan pelanggan beserta nilai <code class="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-mono font-bold text-[#78350F]">max-limit</code> Simple Queue dan nama <code class="rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono font-bold text-[#075985]">profile</code> PPPoE di MikroTik.
-        </p>
+<div class="gn-page" x-data="{ editingPaket: null }">
+    {{-- Branded Masthead --}}
+    <div class="gn-page-head">
+        <div class="gn-page-head-hero">
+            <div class="gn-page-head-row">
+                <x-noc.page-heading group="Master data" icon="tag" title="Paket internet">
+                    Atur paket kecepatan pelanggan beserta nilai <code class="gn-hero-code">max-limit</code> Simple Queue dan nama <code class="gn-hero-code">profile</code> PPPoE di MikroTik.
+                </x-noc.page-heading>
+            </div>
+        </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-12 xl:items-start">
-        <div class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5 xl:col-span-4">
-            <h2 class="text-base font-extrabold text-[#06233B]">Tambah Paket Baru</h2>
-            <form method="POST" action="{{ route('admin.pakets.store') }}" class="mt-4 space-y-4">
+    {{-- Two-Pane Layout --}}
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-[340px_minmax(0,1fr)] xl:items-start">
+        {{-- Create Form --}}
+        <section class="gn-panel overflow-hidden">
+            <div class="gn-panel-head">
+                <h2 class="text-[13px] font-semibold text-[#18181B]">Tambah paket baru</h2>
+            </div>
+
+            <form method="POST" action="{{ route('admin.pakets.store') }}" class="space-y-3.5 p-4">
                 @csrf
                 <div>
-                    <label for="nama_paket" class="block text-xs font-bold uppercase text-[#06233B]">Nama Paket</label>
+                    <label for="nama_paket" class="gn-label">Nama paket</label>
                     <input
                         id="nama_paket"
                         type="text"
                         name="nama_paket"
                         required
                         placeholder="Contoh: 10mbps / 20mbps"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                        class="gn-input mt-1">
                 </div>
 
                 <div>
-                    <label for="queue_max_limit" class="block text-xs font-bold uppercase text-[#06233B]">Simple Queue Max-Limit</label>
+                    <label for="queue_max_limit" class="gn-label">Simple Queue max-limit</label>
                     <input
                         id="queue_max_limit"
                         type="text"
                         name="queue_max_limit"
                         required
                         placeholder="Contoh: 10M/10M"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
+                        class="gn-input mt-1 font-mono">
                 </div>
 
                 <div>
-                    <label for="pppoe_profile" class="block text-xs font-bold uppercase text-[#06233B]">Nama Profile PPPoE MikroTik</label>
+                    <label for="pppoe_profile" class="gn-label">Nama profile PPPoE MikroTik</label>
                     <input
                         id="pppoe_profile"
                         type="text"
                         name="pppoe_profile"
                         required
                         placeholder="Contoh: PAKET-10M"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
+                        class="gn-input mt-1 font-mono">
                 </div>
 
-                <button
-                    type="submit"
-                    class="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#005F99] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#054A78] active:bg-[#043A5E]">
-                    Simpan Paket
+                <button type="submit" class="gn-btn gn-btn-primary w-full">
+                    <x-gn-icon name="plus" class="h-4 w-4" />
+                    <span>Simpan paket</span>
                 </button>
             </form>
-        </div>
+        </section>
 
-        <div class="overflow-hidden rounded-2xl border-[1.5px] border-[#4A7396] bg-white shadow-sm xl:col-span-8">
+        {{-- Paket List --}}
+        <section class="gn-panel overflow-hidden">
+            <div class="gn-panel-head">
+                <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar paket internet</h2>
+                <span class="text-xs tabular-nums text-[#71717A]">{{ $pakets->count() }} paket</span>
+            </div>
+
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#7FA6C9] text-left text-sm">
-                    <thead class="bg-[#072A47] text-xs font-bold uppercase tracking-wider text-white">
+                <table class="gn-table gn-table-responsive">
+                    <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3.5">Nama Paket</th>
-                            <th scope="col" class="px-4 py-3.5">Simple Queue Max-Limit</th>
-                            <th scope="col" class="px-4 py-3.5">PPPoE Profile</th>
-                            <th scope="col" class="px-4 py-3.5">Total PSB</th>
-                            <th scope="col" class="px-4 py-3.5 text-right">Tindakan</th>
+                            <th scope="col">Nama paket</th>
+                            <th scope="col">Simple Queue max-limit</th>
+                            <th scope="col">PPPoE profile</th>
+                            <th scope="col" class="text-right">Total PSB</th>
+                            <th scope="col" class="text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#7FA6C9] bg-white">
+                    <tbody>
                         @forelse ($pakets as $paket)
-                        <tr class="hover:bg-[#EDF5FC]/70">
-                            <td class="px-4 py-3 font-extrabold text-[#06233B]">{{ $paket->nama_paket }}</td>
-                            <td class="px-4 py-3">
-                                <span class="rounded border border-[#D97706] bg-[#FEF3C7] px-2 py-0.5 font-mono text-xs font-bold text-[#78350F]">
-                                    {{ $paket->queue_max_limit }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3">
-                                <span class="rounded border border-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 font-mono text-xs font-bold text-[#075985]">
-                                    {{ $paket->pppoe_profile }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3 font-mono text-xs font-bold text-[#06233B]">{{ $paket->psb_orders_count }}</td>
-                            <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                                <div class="inline-flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        @click="editingPaket = @js($paket)"
-                                        class="inline-flex min-h-[44px] items-center rounded-lg border-[1.5px] border-[#4A7396] bg-[#EDF5FC] px-3 py-2 font-bold text-[#06233B] hover:bg-[#E0F2FE]">
-                                        Edit
-                                    </button>
-                                    <form
-                                        method="POST"
-                                        action="{{ route('admin.pakets.destroy', $paket) }}"
-                                        class="inline-block"
-                                        data-confirm="Hapus paket {{ $paket->nama_paket }}?">
-                                        @csrf
-                                        @method('DELETE')
+                            <tr>
+                                <td data-label="Nama paket" class="font-medium text-[#18181B]">
+                                    {{ $paket->nama_paket }}
+                                </td>
+
+                                <td data-label="Simple Queue max-limit" class="whitespace-nowrap">
+                                    <span class="gn-chip gn-chip-warning font-mono">{{ $paket->queue_max_limit }}</span>
+                                </td>
+
+                                <td data-label="PPPoE profile" class="whitespace-nowrap">
+                                    <span class="gn-chip gn-chip-brand font-mono">{{ $paket->pppoe_profile }}</span>
+                                </td>
+
+                                <td data-label="Total PSB" class="whitespace-nowrap text-right font-mono text-xs font-medium tabular-nums text-[#18181B]">
+                                    {{ $paket->psb_orders_count }}
+                                </td>
+
+                                <td class="gn-cell-actions whitespace-nowrap text-right">
+                                    <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
-                                            type="submit"
-                                            class="inline-flex min-h-[44px] items-center rounded-lg border border-[#DC2626] bg-[#FEE2E2] px-3 py-2 font-bold text-[#991B1B] hover:bg-[#FECACA]">
-                                            Hapus
+                                            type="button"
+                                            @click="editingPaket = @js($paket)"
+                                            class="gn-btn gn-btn-secondary gn-btn-sm">
+                                            Edit
                                         </button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
+                                        <form
+                                            method="POST"
+                                            action="{{ route('admin.pakets.destroy', $paket) }}"
+                                            class="inline-flex"
+                                            data-confirm="Hapus paket {{ $paket->nama_paket }}?">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="gn-btn gn-btn-danger gn-btn-sm">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
                         @empty
-                        <tr>
-                            <td colspan="5" class="px-6 py-10 text-center text-sm text-[#2C5270]">
-                                Belum ada paket internet terdaftar. Tambahkan paket melalui formulir di sebelah kiri.
-                            </td>
-                        </tr>
+                            <tr class="gn-empty-row">
+                                <td colspan="5" class="px-6 py-12 text-center">
+                                    <div class="text-sm font-medium text-[#18181B]">Belum ada paket internet terdaftar</div>
+                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                        Tambahkan paket melalui formulir di samping.
+                                    </p>
+                                </td>
+                            </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     </div>
 
+    {{-- Edit Paket Modal --}}
     <div
         x-show="editingPaket !== null"
         x-cloak
         x-trap.inert.noscroll="editingPaket !== null"
         @keydown.escape.window="editingPaket = null"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-[#06233B]/80 p-4"
+        class="gn-dialog-backdrop"
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-paket-modal-title">
         <template x-if="editingPaket">
-            <div class="w-full max-w-md rounded-2xl border-2 border-[#005F99] bg-white p-5 shadow-2xl sm:p-6">
-                <h3 id="edit-paket-modal-title" class="text-base font-extrabold text-[#06233B]" x-text="'Edit Paket: ' + editingPaket.nama_paket"></h3>
-                <form method="POST" :action="'/admin/pakets/' + editingPaket.id" class="mt-4 space-y-4">
+            <div class="gn-dialog-panel max-w-md">
+                <div class="flex items-center justify-between gap-3 border-b border-[#E4E4E7] px-5 py-3.5">
+                    <h3 id="edit-paket-modal-title" class="text-sm font-semibold text-[#18181B]" x-text="'Edit paket: ' + editingPaket.nama_paket"></h3>
+                    <button
+                        type="button"
+                        @click="editingPaket = null"
+                        aria-label="Tutup dialog"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        <x-gn-icon name="x" class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form method="POST" :action="'/admin/pakets/' + editingPaket.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
-                    <div>
-                        <label for="edit_nama_paket" class="block text-xs font-bold uppercase text-[#06233B]">Nama Paket</label>
-                        <input
-                            id="edit_nama_paket"
-                            type="text"
-                            name="nama_paket"
-                            x-model="editingPaket.nama_paket"
-                            required
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                    <div class="space-y-3.5 overflow-y-auto px-5 py-4">
+                        <div>
+                            <label for="edit_nama_paket" class="gn-label">Nama paket</label>
+                            <input
+                                id="edit_nama_paket"
+                                type="text"
+                                name="nama_paket"
+                                x-model="editingPaket.nama_paket"
+                                required
+                                class="gn-input mt-1">
+                        </div>
+
+                        <div>
+                            <label for="edit_queue_max_limit" class="gn-label">Simple Queue max-limit</label>
+                            <input
+                                id="edit_queue_max_limit"
+                                type="text"
+                                name="queue_max_limit"
+                                x-model="editingPaket.queue_max_limit"
+                                required
+                                class="gn-input mt-1 font-mono">
+                        </div>
+
+                        <div>
+                            <label for="edit_pppoe_profile" class="gn-label">PPPoE profile</label>
+                            <input
+                                id="edit_pppoe_profile"
+                                type="text"
+                                name="pppoe_profile"
+                                x-model="editingPaket.pppoe_profile"
+                                required
+                                class="gn-input mt-1 font-mono">
+                        </div>
                     </div>
-                    <div>
-                        <label for="edit_queue_max_limit" class="block text-xs font-bold uppercase text-[#06233B]">Simple Queue Max-Limit</label>
-                        <input
-                            id="edit_queue_max_limit"
-                            type="text"
-                            name="queue_max_limit"
-                            x-model="editingPaket.queue_max_limit"
-                            required
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
-                    </div>
-                    <div>
-                        <label for="edit_pppoe_profile" class="block text-xs font-bold uppercase text-[#06233B]">PPPoE Profile</label>
-                        <input
-                            id="edit_pppoe_profile"
-                            type="text"
-                            name="pppoe_profile"
-                            x-model="editingPaket.pppoe_profile"
-                            required
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
-                    </div>
-                    <div class="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            @click="editingPaket = null"
-                            class="min-h-[44px] rounded-lg border-[1.5px] border-[#4A7396] bg-[#EDF5FC] px-4 py-2 text-xs font-bold text-[#06233B]">
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-[#E4E4E7] bg-[#FAFAFB] px-5 py-3">
+                        <button type="button" @click="editingPaket = null" class="gn-btn gn-btn-secondary">
                             Batal
                         </button>
-                        <button
-                            type="submit"
-                            class="min-h-[44px] rounded-lg bg-[#005F99] px-4 py-2 text-xs font-bold text-white hover:bg-[#054A78]">
-                            Simpan Perubahan
+                        <button type="submit" class="gn-btn gn-btn-primary">
+                            Simpan perubahan
                         </button>
                     </div>
                 </form>

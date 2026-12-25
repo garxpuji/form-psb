@@ -120,6 +120,7 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
         showResultModal: Boolean(config.hasResultModal),
         resultCopyValue: config.resultCopyValue || '',
         copied: false,
+        copiedPreview: false,
         ktpOcrEnabled: Boolean(config.ktpOcrEnabled),
         ktpScanUrl: config.ktpScanUrl || '',
         ontScanUrl: config.ontScanUrl || '',
@@ -150,27 +151,27 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
                         option: (data, escape) => {
                             const isUpgrade = data.status === 'upgrade';
                             const badgeClass = isUpgrade
-                                ? 'bg-[#E0F2FE] text-[#075985] border-[#0284C7]'
-                                : 'bg-[#FEF3C7] text-[#78350F] border-[#D97706]';
-                            const badgeText = isUpgrade ? '[PPPoE]' : '[IP]';
+                                ? 'bg-[#EEF0FA] text-[#393681] border-[#D6DAF0]'
+                                : 'bg-[#FEFCE8] text-[#A16207] border-[#FDE68A]';
+                            const badgeText = isUpgrade ? 'PPPoE' : 'IP Static';
                             const cleanLabel = data.text.replace(/\s*\[(PPPoE|IP)\]\s*$/, '');
 
-                            return `<div class="flex items-center justify-between py-1">
-                                <span class="font-bold text-[#06233B]">${escape(cleanLabel)}</span>
-                                <span class="inline-flex items-center rounded border px-2 py-0.5 font-mono text-xs font-bold ${badgeClass}">${badgeText}</span>
+                            return `<div class="flex items-center justify-between py-0.5">
+                                <span class="font-medium text-[#18181B]">${escape(cleanLabel)}</span>
+                                <span class="inline-flex items-center rounded border px-2 py-0.5 font-mono text-xs font-medium ${badgeClass}">${badgeText}</span>
                             </div>`;
                         },
                         item: (data, escape) => {
                             const isUpgrade = data.status === 'upgrade';
                             const badgeClass = isUpgrade
-                                ? 'bg-[#E0F2FE] text-[#075985] border-[#0284C7]'
-                                : 'bg-[#FEF3C7] text-[#78350F] border-[#D97706]';
-                            const badgeText = isUpgrade ? '[PPPoE]' : '[IP]';
+                                ? 'bg-[#EEF0FA] text-[#393681] border-[#D6DAF0]'
+                                : 'bg-[#FEFCE8] text-[#A16207] border-[#FDE68A]';
+                            const badgeText = isUpgrade ? 'PPPoE' : 'IP Static';
                             const cleanLabel = data.text.replace(/\s*\[(PPPoE|IP)\]\s*$/, '');
 
                             return `<div class="flex items-center gap-2">
-                                <span class="font-bold text-[#06233B]">${escape(cleanLabel)}</span>
-                                <span class="inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-xs font-bold ${badgeClass}">${badgeText}</span>
+                                <span class="font-medium text-[#18181B]">${escape(cleanLabel)}</span>
+                                <span class="inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-xs font-medium ${badgeClass}">${badgeText}</span>
                             </div>`;
                         },
                     },
@@ -339,14 +340,14 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
 
         deviceIdentifierBadgeClass() {
             if (!this.currentOdp()) {
-                return 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]';
+                return 'border-[#E4E4E7] bg-[#F2F3F7] text-[#52525B]';
             }
             if (this.isValidDeviceIdentifier()) {
-                return 'border-[#059669] bg-[#D1FAE5] text-[#065F46]';
+                return 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]';
             }
             return this.isUpgradeOdp()
-                ? 'border-[#0284C7] bg-[#E0F2FE] text-[#075985]'
-                : 'border-[#7FA6C9] bg-[#EDF5FC] text-[#06233B]';
+                ? 'border-[#D6DAF0] bg-[#EEF0FA] text-[#393681]'
+                : 'border-[#E4E4E7] bg-[#F2F3F7] text-[#52525B]';
         },
 
         photo1Title() {
@@ -454,18 +455,18 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             if (num >= -22.9 && num <= -8) {
                 return {
                     label: 'Sinyal Bagus',
-                    classes: 'border-[#059669] bg-[#D1FAE5] text-[#065F46]',
+                    classes: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]',
                 };
             }
             if (num >= -24.9 && num < -22.9) {
                 return {
                     label: 'Batas Wajar',
-                    classes: 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]',
+                    classes: 'border-[#FDE68A] bg-[#FEFCE8] text-[#A16207]',
                 };
             }
             return {
                 label: 'Redaman Tinggi!',
-                classes: 'border-[#DC2626] bg-[#FEE2E2] text-[#991B1B]',
+                classes: 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]',
             };
         },
 
@@ -1102,6 +1103,32 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             };
 
             xhr.send(formData);
+        },
+
+        async copyPreviewToClipboard() {
+            const text = this.liveTelegramPreview();
+            if (!text) return;
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const textArea = document.createElement('textarea');
+                    textArea.value = text;
+                    textArea.style.position = 'fixed';
+                    textArea.style.left = '-9999px';
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                }
+                this.copiedPreview = true;
+                setTimeout(() => {
+                    this.copiedPreview = false;
+                }, 1800);
+            } catch {
+                // Clipboard unavailable in restricted browser contexts
+            }
         },
 
         async copyResultToClipboard() {

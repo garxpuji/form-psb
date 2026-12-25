@@ -1,220 +1,276 @@
 @extends('layouts.admin', ['title' => 'Master Data Sales'])
 
 @section('content')
-<div class="space-y-4 sm:space-y-5" x-data="{ editingSale: null }">
-    <div class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5">
-        <h1 class="text-[clamp(1.125rem,2vw,1.35rem)] font-extrabold text-[#06233B]">Master Data Sales & Pemetaan Router</h1>
-        <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
-            Hubungkan setiap kode sales (01–17) dengan kode PPPoE 2 digit, kode simple queue, dan alokasi router distribusi (<code class="rounded bg-[#E0F2FE] px-1.5 py-0.5 font-mono font-bold text-[#075985]">RO_POS1, RO_FK, RO_GAYUH</code>).
-        </p>
+@php
+    $resolveChipTone = static function (string $legacyClasses): string {
+        if (str_contains($legacyClasses, 'FEF3C7') || str_contains($legacyClasses, 'D97706') || str_contains($legacyClasses, 'amber') || str_contains($legacyClasses, '78350F')) {
+            return 'gn-chip-warning';
+        }
+        if (str_contains($legacyClasses, 'D1FAE5') || str_contains($legacyClasses, '059669') || str_contains($legacyClasses, 'emerald') || str_contains($legacyClasses, '065F46')) {
+            return 'gn-chip-success';
+        }
+        if (str_contains($legacyClasses, 'FEE2E2') || str_contains($legacyClasses, 'DC2626') || str_contains($legacyClasses, 'red') || str_contains($legacyClasses, '991B1B')) {
+            return 'gn-chip-danger';
+        }
+        if (str_contains($legacyClasses, 'E0F2FE') || str_contains($legacyClasses, '005F99') || str_contains($legacyClasses, 'F3E8FF') || str_contains($legacyClasses, 'indigo') || str_contains($legacyClasses, 'purple') || str_contains($legacyClasses, 'sky')) {
+            return 'gn-chip-brand';
+        }
+
+        return '';
+    };
+@endphp
+
+<div class="gn-page" x-data="{ editingSale: null }">
+    {{-- Branded Masthead --}}
+    <div class="gn-page-head">
+        <div class="gn-page-head-hero">
+            <div class="gn-page-head-row">
+                <x-noc.page-heading group="Master data" icon="briefcase" title="Sales & pemetaan router">
+                    Hubungkan kode sales (01–17) dengan kode PPPoE 2 digit, kode Simple Queue, dan alokasi router distribusi (<code class="gn-hero-code">RO_POS1, RO_FK, RO_GAYUH</code>).
+                </x-noc.page-heading>
+            </div>
+        </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-12 xl:items-start">
-        <div class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:p-5 xl:col-span-4">
-            <h2 class="text-base font-extrabold text-[#06233B]">Tambah Sales Baru</h2>
-            <form method="POST" action="{{ route('admin.sales.store') }}" class="mt-4 space-y-4">
+    {{-- Two-Pane Layout --}}
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-[340px_minmax(0,1fr)] xl:items-start">
+        {{-- Create Form --}}
+        <section class="gn-panel overflow-hidden">
+            <div class="gn-panel-head">
+                <h2 class="text-[13px] font-semibold text-[#18181B]">Tambah sales baru</h2>
+            </div>
+
+            <form method="POST" action="{{ route('admin.sales.store') }}" class="space-y-3.5 p-4">
                 @csrf
                 <div>
-                    <label for="nama_sales" class="block text-xs font-bold uppercase text-[#06233B]">Nama Sales</label>
+                    <label for="nama_sales" class="gn-label">Nama sales</label>
                     <input
                         id="nama_sales"
                         type="text"
                         name="nama_sales"
                         required
                         placeholder="Contoh: Sales PAY"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                        class="gn-input mt-1">
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-2.5">
                     <div>
-                        <label for="kode_sales_ip" class="block text-xs font-bold uppercase text-[#06233B]">Kode Sales IP</label>
+                        <label for="kode_sales_ip" class="gn-label">Kode sales IP</label>
                         <input
                             id="kode_sales_ip"
                             type="text"
                             name="kode_sales_ip"
                             required
                             placeholder="PAY / KD / PN"
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold uppercase text-[#06233B]">
+                            class="gn-input mt-1 font-mono uppercase">
                     </div>
                     <div>
-                        <label for="kode_sales_pppoe" class="block text-xs font-bold uppercase text-[#06233B]">Kode Sales PPPoE</label>
+                        <label for="kode_sales_pppoe" class="gn-label">Kode sales PPPoE</label>
                         <input
                             id="kode_sales_pppoe"
                             type="text"
                             name="kode_sales_pppoe"
                             required
                             placeholder="01 / 02 / 03"
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
+                            class="gn-input mt-1 font-mono">
                     </div>
                 </div>
 
                 <div>
-                    <label for="ip_router_id" class="block text-xs font-bold uppercase text-[#06233B]">Router Distribusi Static IP</label>
-                    <select
-                        id="ip_router_id"
-                        name="ip_router_id"
-                        required
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                        <option value="">-- Pilih Router Distribusi --</option>
-                        @foreach ($distributionRouters as $router)
-                        <option value="{{ $router->id }}">{{ $router->nama_router }} ({{ $router->ip_host }})</option>
-                        @endforeach
-                    </select>
+                    <label for="ip_router_id" class="gn-label">Router distribusi Static IP</label>
+                    <div class="mt-1">
+                        <select id="ip_router_id" name="ip_router_id" required class="gn-select">
+                            <option value="">Pilih router distribusi</option>
+                            @foreach ($distributionRouters as $router)
+                                <option value="{{ $router->id }}">{{ $router->nama_router }} ({{ $router->ip_host }})</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
-                <button
-                    type="submit"
-                    class="flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#005F99] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#054A78] active:bg-[#043A5E]">
-                    Simpan Sales
+                <button type="submit" class="gn-btn gn-btn-primary w-full">
+                    <x-gn-icon name="plus" class="h-4 w-4" />
+                    <span>Simpan sales</span>
                 </button>
             </form>
-        </div>
+        </section>
 
-        <div class="overflow-hidden rounded-2xl border-[1.5px] border-[#4A7396] bg-white shadow-sm xl:col-span-8">
+        {{-- Sales List --}}
+        <section class="gn-panel overflow-hidden">
+            <div class="gn-panel-head">
+                <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar sales</h2>
+                <span class="text-xs tabular-nums text-[#71717A]">{{ $salesList->count() }} sales</span>
+            </div>
+
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#7FA6C9] text-left text-sm">
-                    <thead class="bg-[#072A47] text-xs font-bold uppercase tracking-wider text-white">
+                <table class="gn-table gn-table-responsive">
+                    <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3.5">Kode PPPoE</th>
-                            <th scope="col" class="px-4 py-3.5">Kode Simple Queue</th>
-                            <th scope="col" class="px-4 py-3.5">Nama Sales</th>
-                            <th scope="col" class="px-4 py-3.5">Router Distribusi</th>
-                            <th scope="col" class="px-4 py-3.5">Total PSB</th>
-                            <th scope="col" class="px-4 py-3.5 text-right">Tindakan</th>
+                            <th scope="col">Kode PPPoE</th>
+                            <th scope="col">Kode Simple Queue</th>
+                            <th scope="col">Nama sales</th>
+                            <th scope="col">Router distribusi</th>
+                            <th scope="col" class="text-right">Total PSB</th>
+                            <th scope="col" class="text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#7FA6C9] bg-white">
+                    <tbody>
                         @forelse ($salesList as $sale)
-                        <tr class="hover:bg-[#EDF5FC]/70">
-                            <td class="px-4 py-3 font-mono font-extrabold text-[#005F99]">{{ $sale->kode_sales_pppoe }}</td>
                             @php
-                                $routingDesc = $saleRoutingDescriptions[$sale->id] ?? ['badges' => [], 'router_hint' => null, 'router_hint_class' => 'text-[#06233B]'];
+                                $routingDesc = $saleRoutingDescriptions[$sale->id] ?? ['badges' => [], 'router_hint' => null, 'router_hint_class' => ''];
                             @endphp
-                            <td class="px-4 py-3 font-mono text-xs font-bold">
-                                <div class="flex flex-wrap gap-1">
-                                    @foreach ($routingDesc['badges'] as $badge)
-                                        <span class="rounded px-1.5 py-0.5 font-mono text-[11px] font-extrabold {{ $badge['classes'] }}">{{ $badge['label'] }}</span>
-                                    @endforeach
-                                </div>
-                            </td>
-                            <td class="px-4 py-3 font-bold text-[#06233B]">{{ $sale->nama_sales }}</td>
-                            <td class="px-4 py-3 text-xs font-semibold text-[#06233B]">
-                                @if (! empty($routingDesc['router_hint']))
-                                    <span class="font-bold {{ $routingDesc['router_hint_class'] }}">{{ $routingDesc['router_hint'] }}</span>
-                                @else
-                                    <span class="font-bold">{{ $sale->ipRouter?->nama_router ?? '-' }}</span>
-                                    <span class="font-mono text-[#2C5270]">({{ $sale->ipRouter?->ip_host }})</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 font-mono text-xs font-bold text-[#06233B]">{{ $sale->psb_orders_count }}</td>
-                            <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                                <div class="inline-flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        @click="editingSale = @js($sale)"
-                                        class="inline-flex min-h-[44px] items-center rounded-lg border-[1.5px] border-[#4A7396] bg-[#EDF5FC] px-3 py-2 font-bold text-[#06233B] hover:bg-[#E0F2FE]">
-                                        Edit
-                                    </button>
-                                    <form
-                                        method="POST"
-                                        action="{{ route('admin.sales.destroy', $sale) }}"
-                                        class="inline-block"
-                                        data-confirm="Hapus sales {{ $sale->kode_sales_ip }}?">
-                                        @csrf
-                                        @method('DELETE')
+                            <tr>
+                                <td data-label="Kode PPPoE" class="whitespace-nowrap font-mono font-medium text-[#393681]">
+                                    {{ $sale->kode_sales_pppoe }}
+                                </td>
+
+                                <td data-label="Kode Simple Queue">
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach ($routingDesc['badges'] as $badge)
+                                            <span class="gn-chip {{ $resolveChipTone($badge['classes'] ?? '') }} font-mono">{{ $badge['label'] }}</span>
+                                        @endforeach
+                                    </div>
+                                </td>
+
+                                <td data-label="Nama sales" class="font-medium text-[#18181B]">
+                                    {{ $sale->nama_sales }}
+                                </td>
+
+                                <td data-label="Router distribusi" class="text-xs">
+                                    @if (! empty($routingDesc['router_hint']))
+                                        <span class="font-medium text-[#393681]">{{ $routingDesc['router_hint'] }}</span>
+                                    @else
+                                        <span class="font-medium text-[#18181B]">{{ $sale->ipRouter?->nama_router ?? '-' }}</span>
+                                        @if ($sale->ipRouter?->ip_host)
+                                            <span class="font-mono text-[#71717A]">({{ $sale->ipRouter->ip_host }})</span>
+                                        @endif
+                                    @endif
+                                </td>
+
+                                <td data-label="Total PSB" class="whitespace-nowrap text-right font-mono text-xs font-medium tabular-nums text-[#18181B]">
+                                    {{ $sale->psb_orders_count }}
+                                </td>
+
+                                <td class="gn-cell-actions whitespace-nowrap text-right">
+                                    <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
-                                            type="submit"
-                                            class="inline-flex min-h-[44px] items-center rounded-lg border border-[#DC2626] bg-[#FEE2E2] px-3 py-2 font-bold text-[#991B1B] hover:bg-[#FECACA]">
-                                            Hapus
+                                            type="button"
+                                            @click="editingSale = @js($sale)"
+                                            class="gn-btn gn-btn-secondary gn-btn-sm">
+                                            Edit
                                         </button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
+                                        <form
+                                            method="POST"
+                                            action="{{ route('admin.sales.destroy', $sale) }}"
+                                            class="inline-flex"
+                                            data-confirm="Hapus sales {{ $sale->kode_sales_ip }}?">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="gn-btn gn-btn-danger gn-btn-sm">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
                         @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-10 text-center text-sm text-[#2C5270]">
-                                Belum ada data Sales terdaftar. Tambahkan kode sales melalui formulir di sebelah kiri.
-                            </td>
-                        </tr>
+                            <tr class="gn-empty-row">
+                                <td colspan="6" class="px-6 py-12 text-center">
+                                    <div class="text-sm font-medium text-[#18181B]">Belum ada data sales terdaftar</div>
+                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                        Tambahkan kode sales melalui formulir di samping.
+                                    </p>
+                                </td>
+                            </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     </div>
 
+    {{-- Edit Sales Modal --}}
     <div
         x-show="editingSale !== null"
         x-cloak
         x-trap.inert.noscroll="editingSale !== null"
         @keydown.escape.window="editingSale = null"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-[#06233B]/80 p-4"
+        class="gn-dialog-backdrop"
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-sale-modal-title">
         <template x-if="editingSale">
-            <div class="w-full max-w-md rounded-2xl border-2 border-[#005F99] bg-white p-5 shadow-2xl sm:p-6">
-                <h3 id="edit-sale-modal-title" class="text-base font-extrabold text-[#06233B]" x-text="'Edit Sales: ' + editingSale.kode_sales_ip"></h3>
-                <form method="POST" :action="'/admin/sales/' + editingSale.id" class="mt-4 space-y-4">
+            <div class="gn-dialog-panel max-w-md">
+                <div class="flex items-center justify-between gap-3 border-b border-[#E4E4E7] px-5 py-3.5">
+                    <h3 id="edit-sale-modal-title" class="text-sm font-semibold text-[#18181B]" x-text="'Edit sales: ' + editingSale.kode_sales_ip"></h3>
+                    <button
+                        type="button"
+                        @click="editingSale = null"
+                        aria-label="Tutup dialog"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        <x-gn-icon name="x" class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form method="POST" :action="'/admin/sales/' + editingSale.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
-                    <div>
-                        <label for="edit_nama_sales" class="block text-xs font-bold uppercase text-[#06233B]">Nama Sales</label>
-                        <input
-                            id="edit_nama_sales"
-                            type="text"
-                            name="nama_sales"
-                            x-model="editingSale.nama_sales"
-                            required
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
-                            <label for="edit_kode_sales_ip" class="block text-xs font-bold uppercase text-[#06233B]">Kode Sales IP</label>
+                            <label for="edit_nama_sales" class="gn-label">Nama sales</label>
                             <input
-                                id="edit_kode_sales_ip"
+                                id="edit_nama_sales"
                                 type="text"
-                                name="kode_sales_ip"
-                                x-model="editingSale.kode_sales_ip"
+                                name="nama_sales"
+                                x-model="editingSale.nama_sales"
                                 required
-                                class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold uppercase text-[#06233B]">
+                                class="gn-input mt-1">
                         </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="edit_kode_sales_ip" class="gn-label">Kode sales IP</label>
+                                <input
+                                    id="edit_kode_sales_ip"
+                                    type="text"
+                                    name="kode_sales_ip"
+                                    x-model="editingSale.kode_sales_ip"
+                                    required
+                                    class="gn-input mt-1 font-mono uppercase">
+                            </div>
+                            <div>
+                                <label for="edit_kode_sales_pppoe" class="gn-label">Kode sales PPPoE</label>
+                                <input
+                                    id="edit_kode_sales_pppoe"
+                                    type="text"
+                                    name="kode_sales_pppoe"
+                                    x-model="editingSale.kode_sales_pppoe"
+                                    required
+                                    class="gn-input mt-1 font-mono">
+                            </div>
+                        </div>
+
                         <div>
-                            <label for="edit_kode_sales_pppoe" class="block text-xs font-bold uppercase text-[#06233B]">Kode Sales PPPoE</label>
-                            <input
-                                id="edit_kode_sales_pppoe"
-                                type="text"
-                                name="kode_sales_pppoe"
-                                x-model="editingSale.kode_sales_pppoe"
+                            <label for="edit_ip_router_id" class="gn-label">Router distribusi</label>
+                            <select
+                                id="edit_ip_router_id"
+                                name="ip_router_id"
+                                x-model="editingSale.ip_router_id"
                                 required
-                                class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 font-mono text-sm font-bold text-[#06233B]">
+                                class="gn-select mt-1">
+                                @foreach ($distributionRouters as $router)
+                                    <option value="{{ $router->id }}">{{ $router->nama_router }} ({{ $router->ip_host }})</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
-                    <div>
-                        <label for="edit_ip_router_id" class="block text-xs font-bold uppercase text-[#06233B]">Router Distribusi</label>
-                        <select
-                            id="edit_ip_router_id"
-                            name="ip_router_id"
-                            x-model="editingSale.ip_router_id"
-                            required
-                            class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                            @foreach ($distributionRouters as $router)
-                            <option value="{{ $router->id }}">{{ $router->nama_router }} ({{ $router->ip_host }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="flex justify-end gap-2 pt-2">
-                        <button
-                            type="button"
-                            @click="editingSale = null"
-                            class="min-h-[44px] rounded-lg border-[1.5px] border-[#4A7396] bg-[#EDF5FC] px-4 py-2 text-xs font-bold text-[#06233B]">
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-[#E4E4E7] bg-[#FAFAFB] px-5 py-3">
+                        <button type="button" @click="editingSale = null" class="gn-btn gn-btn-secondary">
                             Batal
                         </button>
-                        <button
-                            type="submit"
-                            class="min-h-[44px] rounded-lg bg-[#005F99] px-4 py-2 text-xs font-bold text-white hover:bg-[#054A78]">
-                            Simpan Perubahan
+                        <button type="submit" class="gn-btn gn-btn-primary">
+                            Simpan perubahan
                         </button>
                     </div>
                 </form>

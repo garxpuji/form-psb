@@ -37,7 +37,7 @@ export function enhanceSelectWithLiveSearch(select) {
         searchField: ['text'],
         render: {
             no_results: (data, escape) =>
-                `<div class="no-results px-3 py-2 text-xs font-semibold text-[#2C5270]">Tidak ditemukan hasil untuk "${escape(data.input)}"</div>`,
+                `<div class="no-results px-3 py-2 text-xs font-medium text-[#52525B]">Tidak ditemukan hasil untuk "${escape(data.input)}"</div>`,
         },
         onChange() {
             syncingFromTomSelect = true;

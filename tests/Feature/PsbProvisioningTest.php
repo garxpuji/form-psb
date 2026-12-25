@@ -550,7 +550,7 @@ class PsbProvisioningTest extends TestCase
         $this->get('/login')
             ->assertOk()
             ->assertSee('ISP Auto-PSB')
-            ->assertSee('#072A47', false);
+            ->assertSee('#202127', false);
 
         $admin = User::where('username', 'admin')->firstOrFail();
 
@@ -571,7 +571,7 @@ class PsbProvisioningTest extends TestCase
             $this->actingAs($admin)
                 ->get($url)
                 ->assertOk()
-                ->assertSee('#005F99', false);
+                ->assertSee('#393681', false);
         }
     }
 

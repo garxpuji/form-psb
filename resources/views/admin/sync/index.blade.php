@@ -1,253 +1,270 @@
 @extends('layouts.admin', ['title' => 'Pusat Sinkronisasi'])
 
 @section('content')
-<div class="space-y-5">
-    {{-- HERO: SYNC SEMUA SEKALIGUS --}}
-    <div class="rounded-2xl border-2 border-[#072A47] bg-[#072A47] p-5 text-white shadow-sm sm:p-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-                <div class="inline-flex items-center rounded-md border border-[#7DD3FC] bg-[#0B3B63] px-2.5 py-0.5 font-mono text-xs font-bold text-[#BAE6FD]">
-                    PUSAT SINKRONISASI TERPADU
-                </div>
-                <h1 class="mt-2 text-xl font-extrabold text-white sm:text-2xl">Sinkronisasi MikroTik, Billing CI3 & Google Sheets</h1>
-                <p class="mt-1 text-xs leading-relaxed text-[#E0F2FE] sm:text-sm">
-                    Jalankan sinkronisasi seluruh integrasi dalam satu klik atau pilih layanan tertentu di bawah ini.
-                </p>
-            </div>
+<div class="gn-page">
+    {{-- Branded Masthead --}}
+    <div class="gn-page-head">
+        <div class="gn-page-head-hero">
+            <div class="gn-page-head-row">
+                <x-noc.page-heading group="Operasional" icon="refresh" title="Pusat Sinkronisasi">
+                    Sinkronisasi MikroTik, Billing CI3, Google Sheets, dan pantau antrean background worker.
+                </x-noc.page-heading>
 
-            <form
-                method="POST"
-                action="{{ route('admin.sync.all') }}"
-                data-confirm="Jalankan sinkronisasi menyeluruh untuk MikroTik, Billing CI3, dan Google Sheets sekarang?">
-                @csrf
-                <button
-                    type="submit"
-                    class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-[#7DD3FC] bg-[#005F99] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#054A78] active:bg-[#043A5E] lg:w-auto">
-                    <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    <span>Sync Semua Sekaligus</span>
-                </button>
-            </form>
+                <div class="gn-page-head-actions">
+                    <form
+                        method="POST"
+                        action="{{ route('admin.sync.all') }}"
+                        data-confirm="Jalankan sinkronisasi menyeluruh untuk MikroTik, Billing CI3, dan Google Sheets sekarang?">
+                        @csrf
+                        <button type="submit" class="gn-btn gn-btn-hero-primary">
+                            <x-gn-icon name="refresh" class="h-[15px] w-[15px]" />
+                            <span>Sync Semua Sekaligus</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 
-    {{-- GRID KARTU INTEGRASI --}}
-    <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        {{-- 1. MIKROTIK SLOT IP --}}
-        <section class="flex flex-col justify-between rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-5 shadow-sm">
+    {{-- Integration Panels Grid --}}
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        {{-- 1. MikroTik Slot IP --}}
+        <section class="gn-panel flex flex-col justify-between overflow-hidden">
             <div>
-                <div class="flex items-start justify-between gap-2 border-b border-[#7FA6C9] pb-3">
-                    <div>
-                        <h2 class="text-base font-extrabold text-[#06233B]">1. Sinkronisasi Slot IP MikroTik</h2>
-                        <p class="mt-0.5 text-xs font-medium text-[#2C5270]">Tarik ulang daftar Simple Queue & Static ARP dari router distribusi.</p>
+                <div class="gn-panel-head">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <x-gn-icon name="layers" class="h-4 w-4 shrink-0 text-[#393681]" />
+                        <h2 class="text-sm font-semibold text-[#18181B]">Sinkronisasi slot IP MikroTik</h2>
                     </div>
-                    <span class="shrink-0 rounded-md border border-[#0284C7] bg-[#E0F2FE] px-2.5 py-1 font-mono text-xs font-bold text-[#075985]">
-                        {{ $slotStats['routers_count'] }} Router
-                    </span>
+                    <span class="gn-chip font-mono tabular-nums">{{ $slotStats['routers_count'] }} router</span>
                 </div>
 
-                <div class="mt-4 grid grid-cols-3 gap-2.5 text-center">
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-3">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Tersedia</div>
-                        <div class="mt-1 font-mono text-lg font-extrabold text-[#065F46]">{{ $slotStats['available'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-3">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Terpakai</div>
-                        <div class="mt-1 font-mono text-lg font-extrabold text-[#06233B]">{{ $slotStats['used'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-3">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Sync Terakhir</div>
-                        <div class="mt-1 font-mono text-xs font-bold text-[#06233B]">
-                            {{ $slotStats['last_synced_at'] ? \Illuminate\Support\Carbon::parse($slotStats['last_synced_at'])->diffForHumans() : 'Belum Pernah' }}
+                <div class="p-4">
+                    <p class="text-[13px] text-[#52525B]">
+                        Tarik ulang daftar Simple Queue &amp; Static ARP dari router distribusi.
+                    </p>
+
+                    <div class="mt-3.5 grid grid-cols-3 divide-x divide-[#E4E4E7] rounded-md border border-[#E4E4E7] bg-[#FAFAFB]">
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Tersedia</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#15803D]">{{ $slotStats['available'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Terpakai</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#18181B]">{{ $slotStats['used'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Sync terakhir</div>
+                            <div class="mt-1 truncate font-mono text-xs font-medium text-[#18181B]">
+                                {{ $slotStats['last_synced_at'] ? \Illuminate\Support\Carbon::parse($slotStats['last_synced_at'])->diffForHumans() : 'Belum pernah' }}
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('admin.sync.mikrotik') }}" class="mt-4 space-y-3 border-t border-[#E2EEF8] pt-4">
+            <form method="POST" action="{{ route('admin.sync.mikrotik') }}" class="border-t border-[#E4E4E7] px-4 py-3.5">
                 @csrf
                 <div>
-                    <label for="sync_router_id" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                        Target Router Distribusi
-                    </label>
-                    <select
-                        id="sync_router_id"
-                        name="router_id"
-                        placeholder="Ketik nama router atau pilih semua..."
-                        class="mt-1.5 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                        <option value="">-- Semua Router Distribusi ({{ $slotStats['routers_count'] }}) --</option>
-                        @foreach ($distributionRouters as $router)
-                        <option value="{{ $router->id }}">
-                            {{ $router->nama_router }} ({{ $router->ip_host }}) — {{ $router->available_slots_count }} kosong / {{ $router->used_slots_count }} terpakai
-                        </option>
-                        @endforeach
-                    </select>
+                    <label for="sync_router_id" class="gn-label">Target router distribusi</label>
+                    <div class="mt-1">
+                        <select
+                            id="sync_router_id"
+                            name="router_id"
+                            placeholder="Ketik nama router atau pilih semua..."
+                            class="gn-select">
+                            <option value="">Semua Router Distribusi ({{ $slotStats['routers_count'] }})</option>
+                            @foreach ($distributionRouters as $router)
+                                <option value="{{ $router->id }}">
+                                    {{ $router->nama_router }} ({{ $router->ip_host }}) — {{ $router->available_slots_count }} kosong / {{ $router->used_slots_count }} terpakai
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <a href="{{ route('admin.slots.index') }}" class="text-xs font-bold text-[#005F99] hover:underline">
-                        Lihat Slot Monitor IP &rarr;
+                <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <a href="{{ route('admin.slots.index') }}" class="inline-flex items-center gap-1 text-xs font-medium text-[#393681] hover:underline">
+                        <span>Lihat monitor slot IP</span>
+                        <x-gn-icon name="arrow-right" class="h-3.5 w-3.5" />
                     </a>
-                    <button
-                        type="submit"
-                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#005F99] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#054A78]">
-                        Sync Slot MikroTik
+                    <button type="submit" class="gn-btn gn-btn-primary">
+                        <x-gn-icon name="refresh" class="h-3.5 w-3.5" />
+                        <span>Sync slot MikroTik</span>
                     </button>
                 </div>
             </form>
         </section>
 
-        {{-- 2. BILLING CI3 --}}
-        <section class="flex flex-col justify-between rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-5 shadow-sm">
+        {{-- 2. Billing CI3 --}}
+        <section class="gn-panel flex flex-col justify-between overflow-hidden">
             <div>
-                <div class="flex items-start justify-between gap-2 border-b border-[#7FA6C9] pb-3">
-                    <div>
-                        <h2 class="text-base font-extrabold text-[#06233B]">2. Sinkronisasi Billing CI3</h2>
-                        <p class="mt-0.5 text-xs font-medium text-[#2C5270]">Kirim ulang order PSB sukses yang gagal atau belum cocok routing ke tenant billing.</p>
+                <div class="gn-panel-head">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <x-gn-icon name="receipt" class="h-4 w-4 shrink-0 text-[#393681]" />
+                        <h2 class="text-sm font-semibold text-[#18181B]">Sinkronisasi Billing CI3</h2>
                     </div>
-                    <span class="shrink-0 rounded-md border border-[#059669] bg-[#D1FAE5] px-2.5 py-1 font-mono text-xs font-bold text-[#065F46]">
-                        {{ $billingStats['active_tenants'] }} Tenant Aktif
-                    </span>
+                    <x-gn-status
+                        :status="$billingStats['active_tenants'] > 0 ? 'success' : 'unmatched'"
+                        :label="$billingStats['active_tenants'] . ' tenant aktif'"
+                        class="text-xs" />
                 </div>
 
-                <div class="mt-4 grid grid-cols-4 gap-2 text-center">
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Sukses</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#065F46]">{{ $billingStats['success'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Antre</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#005F99]">{{ $billingStats['pending'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#FEF2F2] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#991B1B]">Gagal</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#991B1B]">{{ $billingStats['failed'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#D97706] bg-[#FEF3C7] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#78350F]">Unmatched</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#78350F]">{{ $billingStats['unmatched'] }}</div>
+                <div class="p-4">
+                    <p class="text-[13px] text-[#52525B]">
+                        Kirim ulang order PSB sukses yang gagal atau belum cocok routing ke tenant billing.
+                    </p>
+
+                    <div class="mt-3.5 grid grid-cols-2 divide-y divide-[#E4E4E7] rounded-md border border-[#E4E4E7] bg-[#FAFAFB] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Sukses</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#15803D]">{{ $billingStats['success'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Antre</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#A16207]">{{ $billingStats['pending'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Gagal</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums {{ $billingStats['failed'] > 0 ? 'text-[#B91C1C]' : 'text-[#18181B]' }}">{{ $billingStats['failed'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Unmatched</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#52525B]">{{ $billingStats['unmatched'] }}</div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('admin.sync.billing') }}" class="mt-4 space-y-3 border-t border-[#E2EEF8] pt-4">
-                @csrf
-                <div>
-                    <label for="sync_billing_tenant_id" class="block text-xs font-bold uppercase tracking-wider text-[#06233B]">
-                        Filter Tenant Billing
-                    </label>
-                    <select
-                        id="sync_billing_tenant_id"
-                        name="billing_tenant_id"
-                        placeholder="Ketik nama atau kode tenant billing..."
-                        class="mt-1.5 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                        <option value="">-- Semua Tenant Billing --</option>
-                        @foreach ($billingTenants as $tenant)
-                        <option value="{{ $tenant->id }}">
-                            {{ $tenant->name }} ({{ $tenant->code }})
-                        </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <label class="flex items-center gap-2 text-xs font-semibold text-[#06233B]">
-                    <input type="checkbox" name="include_unmatched" value="1" checked class="h-4 w-4 rounded border-[#4A7396] text-[#005F99]">
-                    <span>Sertakan order berstatus <strong>UNMATCHED</strong> untuk dievaluasi ulang dengan rule terbaru</span>
-                </label>
-
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <a href="{{ route('admin.billing-tenants.index') }}" class="text-xs font-bold text-[#005F99] hover:underline">
-                        Kelola Master Billing &rarr;
-                    </a>
-                    <button
-                        type="submit"
-                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#005F99] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#054A78]">
-                        Sync / Retry Billing
-                    </button>
-                </div>
-            </form>
-
-            <div class="mt-3 flex items-center justify-end border-t border-[#E2EEF8] pt-3">
-                <form
-                    method="POST"
-                    action="{{ route('admin.billing-tenants.test-all') }}"
-                    data-confirm="Jalankan tes koneksi ke seluruh {{ $billingStats['active_tenants'] }} tenant billing aktif sekarang?">
+            <div class="border-t border-[#E4E4E7]">
+                <form method="POST" action="{{ route('admin.sync.billing') }}" class="px-4 py-3.5">
                     @csrf
-                    <button
-                        type="submit"
-                        @disabled($billingStats['active_tenants'] === 0)
-                        class="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#059669] bg-[#D1FAE5] px-3 py-1.5 text-xs font-bold text-[#065F46] hover:bg-[#A7F3D0] disabled:opacity-50">
-                        Tes Semua Koneksi Billing ({{ $billingStats['active_tenants'] }})
-                    </button>
-                </form>
-            </div>
-        </section>
-
-        {{-- 3. GOOGLE SHEETS --}}
-        <section class="flex flex-col justify-between rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-5 shadow-sm">
-            <div>
-                <div class="flex items-start justify-between gap-2 border-b border-[#7FA6C9] pb-3">
                     <div>
-                        <h2 class="text-base font-extrabold text-[#06233B]">3. Sinkronisasi Google Sheets</h2>
-                        <p class="mt-0.5 text-xs font-medium text-[#2C5270]">Kirim ulang order ke tab ALL_PSB, tab per prefix ODP, dan bangun ulang rumus REKAP_SALES.</p>
+                        <label for="sync_billing_tenant_id" class="gn-label">Filter tenant billing</label>
+                        <div class="mt-1">
+                            <select
+                                id="sync_billing_tenant_id"
+                                name="billing_tenant_id"
+                                placeholder="Ketik nama atau kode tenant billing..."
+                                class="gn-select">
+                                <option value="">Semua Tenant Billing</option>
+                                @foreach ($billingTenants as $tenant)
+                                    <option value="{{ $tenant->id }}">
+                                        {{ $tenant->name }} ({{ $tenant->code }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
-                    @if ($gsheetStats['enabled'])
-                    <span class="shrink-0 rounded-md border border-[#059669] bg-[#D1FAE5] px-2.5 py-1 font-mono text-xs font-bold text-[#065F46]">
-                        AKTIF
-                    </span>
-                    @else
-                    <span class="shrink-0 rounded-md border border-[#D97706] bg-[#FEF3C7] px-2.5 py-1 font-mono text-xs font-bold text-[#78350F]">
-                        NONAKTIF
-                    </span>
-                    @endif
-                </div>
 
-                <div class="mt-4 grid grid-cols-4 gap-2 text-center">
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Sukses</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#065F46]">{{ $gsheetStats['success'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Antre</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#005F99]">{{ $gsheetStats['pending'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#FEF2F2] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#991B1B]">Gagal</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#991B1B]">{{ $gsheetStats['failed'] }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-2.5">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Belum Sync</div>
-                        <div class="mt-1 font-mono text-base font-extrabold text-[#78350F]">{{ $gsheetStats['unsynced'] }}</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-4 space-y-3 border-t border-[#E2EEF8] pt-4">
-                <form method="POST" action="{{ route('admin.sync.gsheets') }}" class="space-y-3">
-                    @csrf
-                    <label class="flex items-center gap-2 text-xs font-semibold text-[#06233B]">
-                        <input type="checkbox" name="include_unsynced" value="1" checked class="h-4 w-4 rounded border-[#4A7396] text-[#005F99]">
-                        <span>Sertakan order sukses yang berstatus <strong>SKIPPED / Belum Sync</strong></span>
+                    <label class="mt-3 flex items-start gap-2 text-xs text-[#52525B]">
+                        <input
+                            type="checkbox"
+                            name="include_unmatched"
+                            value="1"
+                            checked
+                            class="mt-0.5 h-4 w-4 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                        <span>Sertakan order berstatus <strong class="font-medium text-[#18181B]">Unmatched</strong> untuk dievaluasi ulang dengan rule terbaru</span>
                     </label>
 
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <button
-                            type="submit"
-                            @disabled(! $gsheetStats['enabled'])
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#005F99] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#054A78] disabled:opacity-50">
-                            Sync / Retry Google Sheets
+                    <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                        <a href="{{ route('admin.billing-tenants.index') }}" class="inline-flex items-center gap-1 text-xs font-medium text-[#393681] hover:underline">
+                            <span>Kelola master billing</span>
+                            <x-gn-icon name="arrow-right" class="h-3.5 w-3.5" />
+                        </a>
+                        <button type="submit" class="gn-btn gn-btn-primary">
+                            <x-gn-icon name="refresh" class="h-3.5 w-3.5" />
+                            <span>Sync / retry billing</span>
                         </button>
                     </div>
                 </form>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EEF8] pt-3">
-                    <form method="POST" action="{{ route('admin.odps.test-gsheet') }}">
+                <div class="flex items-center justify-end border-t border-[#E4E4E7] bg-[#FAFAFB] px-4 py-2.5">
+                    <form
+                        method="POST"
+                        action="{{ route('admin.billing-tenants.test-all') }}"
+                        data-confirm="Jalankan tes koneksi ke seluruh {{ $billingStats['active_tenants'] }} tenant billing aktif sekarang?">
                         @csrf
                         <button
                             type="submit"
-                            class="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#4A7396] bg-[#EDF5FC] px-3 py-1.5 text-xs font-bold text-[#06233B] hover:bg-[#E0F2FE]">
-                            Tes Koneksi Google Sheet
+                            @disabled($billingStats['active_tenants'] === 0)
+                            class="gn-btn gn-btn-secondary gn-btn-sm">
+                            Tes semua koneksi billing ({{ $billingStats['active_tenants'] }})
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        {{-- 3. Google Sheets --}}
+        <section class="gn-panel flex flex-col justify-between overflow-hidden">
+            <div>
+                <div class="gn-panel-head">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <x-gn-icon name="external-link" class="h-4 w-4 shrink-0 text-[#393681]" />
+                        <h2 class="text-sm font-semibold text-[#18181B]">Sinkronisasi Google Sheets</h2>
+                    </div>
+                    <x-gn-status
+                        :status="$gsheetStats['enabled'] ? 'success' : 'pending'"
+                        :label="$gsheetStats['enabled'] ? 'Aktif' : 'Nonaktif'"
+                        class="text-xs" />
+                </div>
+
+                <div class="p-4">
+                    <p class="text-[13px] text-[#52525B]">
+                        Kirim ulang order ke tab ALL_PSB, tab per prefix ODP, dan bangun ulang rumus REKAP_SALES.
+                    </p>
+
+                    <div class="mt-3.5 grid grid-cols-2 divide-y divide-[#E4E4E7] rounded-md border border-[#E4E4E7] bg-[#FAFAFB] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Sukses</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#15803D]">{{ $gsheetStats['success'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Antre</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#A16207]">{{ $gsheetStats['pending'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Gagal</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums {{ $gsheetStats['failed'] > 0 ? 'text-[#B91C1C]' : 'text-[#18181B]' }}">{{ $gsheetStats['failed'] }}</div>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="text-xs text-[#71717A]">Belum sync</div>
+                            <div class="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#52525B]">{{ $gsheetStats['unsynced'] }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-[#E4E4E7]">
+                <form method="POST" action="{{ route('admin.sync.gsheets') }}" class="px-4 py-3.5">
+                    @csrf
+                    <label class="flex items-start gap-2 text-xs text-[#52525B]">
+                        <input
+                            type="checkbox"
+                            name="include_unsynced"
+                            value="1"
+                            checked
+                            class="mt-0.5 h-4 w-4 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                        <span>Sertakan order sukses yang berstatus <strong class="font-medium text-[#18181B]">Skipped / belum sync</strong></span>
+                    </label>
+
+                    <div class="mt-3.5 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                            type="submit"
+                            @disabled(! $gsheetStats['enabled'])
+                            class="gn-btn gn-btn-primary">
+                            <x-gn-icon name="refresh" class="h-3.5 w-3.5" />
+                            <span>Sync / retry Google Sheets</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E4E7] bg-[#FAFAFB] px-4 py-2.5">
+                    <form method="POST" action="{{ route('admin.odps.test-gsheet') }}">
+                        @csrf
+                        <button type="submit" class="gn-btn gn-btn-secondary gn-btn-sm">
+                            Tes koneksi Google Sheet
                         </button>
                     </form>
 
@@ -259,50 +276,57 @@
                         <button
                             type="submit"
                             @disabled(! $gsheetStats['enabled'])
-                            class="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-[#4A7396] bg-white px-3 py-1.5 text-xs font-bold text-[#06233B] hover:bg-[#EDF5FC] disabled:opacity-50">
-                            Rebuild Tab REKAP_SALES
+                            class="gn-btn gn-btn-secondary gn-btn-sm">
+                            Rebuild tab REKAP_SALES
                         </button>
                     </form>
                 </div>
             </div>
         </section>
 
-        {{-- 4. STATUS ANTREAN QUEUE --}}
-        <section class="flex flex-col justify-between rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-5 shadow-sm">
+        {{-- 4. Background Worker Queue --}}
+        <section class="gn-panel flex flex-col justify-between overflow-hidden">
             <div>
-                <div class="flex items-start justify-between gap-2 border-b border-[#7FA6C9] pb-3">
-                    <div>
-                        <h2 class="text-base font-extrabold text-[#06233B]">4. Status Antrean Background Worker</h2>
-                        <p class="mt-0.5 text-xs font-medium text-[#2C5270]">Memantau antrean pengiriman foto Telegram, sync billing, Google Sheets, dan slot IP.</p>
+                <div class="gn-panel-head">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <x-gn-icon name="activity" class="h-4 w-4 shrink-0 text-[#393681]" />
+                        <h2 class="text-sm font-semibold text-[#18181B]">Status antrean background worker</h2>
                     </div>
-                    <span class="shrink-0 rounded-md border border-[#4A7396] bg-[#EDF5FC] px-2.5 py-1 font-mono text-xs font-bold text-[#06233B]">
-                        {{ strtoupper($queueStats['connection']) }}
-                    </span>
+                    <span class="gn-chip font-mono">{{ strtoupper($queueStats['connection']) }}</span>
                 </div>
 
-                <div class="mt-4 grid grid-cols-2 gap-3 text-center">
-                    <div class="rounded-xl border border-[#7FA6C9] bg-[#EDF5FC] p-3.5">
-                        <div class="text-[11px] font-bold uppercase text-[#2C5270]">Job Dalam Antrean</div>
-                        <div class="mt-1 font-mono text-2xl font-extrabold text-[#005F99]">{{ $queueStats['pending_jobs'] }}</div>
-                    </div>
-                    <div class="rounded-xl border p-3.5 {{ $queueStats['failed_jobs'] > 0 ? 'border-[#DC2626] bg-[#FEE2E2]' : 'border-[#059669] bg-[#D1FAE5]' }}">
-                        <div class="text-[11px] font-bold uppercase {{ $queueStats['failed_jobs'] > 0 ? 'text-[#991B1B]' : 'text-[#065F46]' }}">Failed Jobs</div>
-                        <div class="mt-1 font-mono text-2xl font-extrabold {{ $queueStats['failed_jobs'] > 0 ? 'text-[#991B1B]' : 'text-[#065F46]' }}">{{ $queueStats['failed_jobs'] }}</div>
+                <div class="p-4">
+                    <p class="text-[13px] text-[#52525B]">
+                        Memantau antrean pengiriman foto Telegram, sync billing, Google Sheets, dan slot IP.
+                    </p>
+
+                    <div class="mt-3.5 grid grid-cols-2 divide-x divide-[#E4E4E7] rounded-md border border-[#E4E4E7] bg-[#FAFAFB]">
+                        <div class="px-4 py-3">
+                            <div class="text-xs text-[#71717A]">Job dalam antrean</div>
+                            <div class="mt-0.5 font-mono text-2xl font-semibold tabular-nums text-[#18181B]">{{ $queueStats['pending_jobs'] }}</div>
+                        </div>
+                        <div class="px-4 py-3 {{ $queueStats['failed_jobs'] > 0 ? 'bg-[#FEF2F2]' : '' }}">
+                            <div class="text-xs {{ $queueStats['failed_jobs'] > 0 ? 'text-[#B91C1C]' : 'text-[#71717A]' }}">Failed jobs</div>
+                            <div class="mt-0.5 font-mono text-2xl font-semibold tabular-nums {{ $queueStats['failed_jobs'] > 0 ? 'text-[#B91C1C]' : 'text-[#15803D]' }}">
+                                {{ $queueStats['failed_jobs'] }}
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2EEF8] pt-4">
-                <a href="{{ route('admin.dashboard') }}" class="text-xs font-bold text-[#005F99] hover:underline">
-                    Lihat Log PSB & Retry &rarr;
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E4E7] bg-[#FAFAFB] px-4 py-3">
+                <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-1 text-xs font-medium text-[#393681] hover:underline">
+                    <span>Lihat log PSB &amp; retry</span>
+                    <x-gn-icon name="arrow-right" class="h-3.5 w-3.5" />
                 </a>
                 <form method="POST" action="{{ route('admin.sync.failed-jobs') }}">
                     @csrf
                     <button
                         type="submit"
                         @disabled($queueStats['failed_jobs'] === 0)
-                        class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#005F99] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#054A78] disabled:opacity-50">
-                        Retry Semua Failed Jobs ({{ $queueStats['failed_jobs'] }})
+                        class="gn-btn {{ $queueStats['failed_jobs'] > 0 ? 'gn-btn-danger' : 'gn-btn-secondary' }}">
+                        Retry semua failed jobs ({{ $queueStats['failed_jobs'] }})
                     </button>
                 </form>
             </div>

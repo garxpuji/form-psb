@@ -1,222 +1,259 @@
 @extends('layouts.admin', ['title' => 'Slot Monitor & Sinkronisasi IP'])
 
 @section('content')
-<div class="space-y-4 sm:space-y-5">
-    <div class="flex flex-col justify-between gap-4 rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
-        <div>
-            <h1 class="text-[clamp(1.125rem,2vw,1.35rem)] font-extrabold text-[#06233B]">Monitor Slot IP Simple Queue</h1>
-            <p class="mt-0.5 text-xs font-medium text-[#2C5270]">
-                Memeriksa antrean Simple Queue berpola <code class="rounded bg-[#EDF5FC] px-1.5 py-0.5 font-mono font-bold text-[#005F99]">CLIENT-*</code> yang bebas Static ARP dan tidak masuk daftar isolir <code class="rounded bg-[#EDF5FC] px-1.5 py-0.5 font-mono font-bold text-[#005F99]">EXPIRED</code>.
-            </p>
-        </div>
+@php
+    $hasActiveFilter = ($filters['router_id'] ?? '') !== ''
+        || ($filters['status'] ?? '') !== ''
+        || ($filters['q'] ?? '') !== '';
+@endphp
 
-        <form method="POST" action="{{ route('admin.slots.sync') }}">
-            @csrf
-            <button
-                type="submit"
-                class="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#005F99] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#054A78] active:bg-[#043A5E]">
-                <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                <span>Sync Semua Router Sekarang</span>
-            </button>
-        </form>
-    </div>
+<div class="gn-page">
+    {{-- Branded Masthead --}}
+    <div class="gn-page-head">
+        <div class="gn-page-head-hero">
+            <div class="gn-page-head-row">
+                <x-noc.page-heading group="Operasional" icon="layers" title="Monitor slot IP Simple Queue">
+                    Antrean <code class="gn-hero-code">CLIENT-*</code> bebas Static ARP dan tidak masuk isolir <code class="gn-hero-code">EXPIRED</code>.
+                </x-noc.page-heading>
 
-    <div class="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-12 xl:items-start">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
-            @forelse ($distributionRouters as $router)
-            @php
-            $avail = (int) $router->available_slots_count;
-            $used = (int) $router->used_slots_count;
-            $totalSlots = max(1, $avail + $used);
-            $usedPercent = min(100, (int) round(($used / $totalSlots) * 100));
-
-            if ($avail === 0) {
-            $availBoxClass = 'border-[#DC2626] bg-[#FEE2E2] text-[#991B1B]';
-            $barColor = 'bg-[#DC2626]';
-            $statusBadge = 'HABIS';
-            } elseif ($avail <= 5) {
-                $availBoxClass='border-[#D97706] bg-[#FEF3C7] text-[#78350F]' ;
-                $barColor='bg-[#D97706]' ;
-                $statusBadge='MENIPIS' ;
-                } else {
-                $availBoxClass='border-[#059669] bg-[#D1FAE5] text-[#065F46]' ;
-                $barColor='bg-[#059669]' ;
-                $statusBadge='AMAN' ;
-                }
-                @endphp
-                <div class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-4 shadow-sm">
-                <div class="flex items-start justify-between gap-2">
-                    <div>
-                        <h2 class="text-sm font-extrabold text-[#06233B]">{{ $router->nama_router }}</h2>
-                        <p class="font-mono text-xs text-[#2C5270]">
-                            {{ $router->ip_host }}:{{ $router->api_port }} ({{ $router->lan_interface ?? '-' }})
-                        </p>
-                    </div>
+                <div class="gn-page-head-actions">
                     <form method="POST" action="{{ route('admin.slots.sync') }}">
                         @csrf
-                        <input type="hidden" name="router_id" value="{{ $router->id }}">
-                        <button
-                            type="submit"
-                            class="inline-flex min-h-[44px] items-center rounded-lg border-[1.5px] border-[#005F99] bg-[#E0F2FE] px-3 py-2 text-xs font-bold text-[#075985] hover:bg-[#005F99] hover:text-white active:bg-[#043A5E]">
-                            Sync Router Ini
+                        <button type="submit" class="gn-btn gn-btn-hero-primary">
+                            <x-gn-icon name="refresh" class="h-[15px] w-[15px]" />
+                            <span>Sync semua router</span>
                         </button>
                     </form>
                 </div>
-
-                <div class="mt-2 text-xs text-[#2C5270]">
-                    Sales terhubung:
-                    @if ($router->sales->isNotEmpty())
-                    <span class="font-mono font-bold text-[#06233B]">{{ $router->sales->pluck('kode_sales_ip')->join(', ') }}</span>
-                    @else
-                    <span>Belum dipetakan</span>
-                    @endif
-                </div>
-
-                <div class="mt-3 h-2.5 w-full overflow-hidden rounded-full border border-[#7FA6C9] bg-[#EDF5FC]" role="progressbar" aria-valuenow="{{ $usedPercent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Pemakaian Slot {{ $router->nama_router }}">
-                    <div class="h-full {{ $barColor }}" style="width: {{ $usedPercent }}%"></div>
-                </div>
-
-                <div class="mt-3 grid grid-cols-2 gap-2.5 border-t border-[#7FA6C9] pt-3">
-                    <div class="rounded-xl border p-2.5 {{ $availBoxClass }}">
-                        <div class="flex items-center justify-between text-xs font-bold uppercase">
-                            <span>Available</span>
-                            <span class="font-mono text-[10px]">{{ $statusBadge }}</span>
-                        </div>
-                        <div class="font-mono text-lg font-extrabold">{{ $avail }}</div>
-                    </div>
-                    <div class="rounded-xl border border-[#4A7396] bg-[#EDF5FC] p-2.5">
-                        <div class="text-xs font-bold uppercase text-[#2C5270]">Used</div>
-                        <div class="font-mono text-lg font-extrabold text-[#06233B]">{{ $used }}</div>
-                    </div>
-                </div>
+            </div>
         </div>
-        @empty
-        <div class="col-span-full rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-6 text-center text-sm text-[#2C5270]">
-            Belum ada router distribusi terdaftar. Tambahkan router distribusi melalui menu Master Router.
-        </div>
-        @endforelse
     </div>
 
-    <div class="space-y-4 xl:col-span-8">
-        <form method="GET" action="{{ route('admin.slots.index') }}" class="rounded-2xl border-[1.5px] border-[#4A7396] bg-white p-3.5 shadow-sm sm:p-4">
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-                <div>
-                    <label for="router_id" class="block text-xs font-bold uppercase text-[#06233B]">Pilih Router</label>
-                    <select
-                        id="router_id"
-                        name="router_id"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                        <option value="">Semua Router</option>
-                        @foreach ($distributionRouters as $r)
-                        <option value="{{ $r->id }}" @selected($filters['router_id']===(string) $r->id)>
-                            {{ $r->nama_router }}
-                        </option>
-                        @endforeach
-                    </select>
+    <div class="space-y-4">
+        {{-- Distribution Router Capacity Cards --}}
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @forelse ($distributionRouters as $router)
+                @php
+                    $avail = (int) $router->available_slots_count;
+                    $used = (int) $router->used_slots_count;
+                    $totalSlots = max(1, $avail + $used);
+                    $usedPercent = min(100, (int) round(($used / $totalSlots) * 100));
+
+                    if ($avail === 0) {
+                        $statusKey = 'failed';
+                        $statusLabel = 'Habis';
+                        $barColor = 'bg-[#B91C1C]';
+                        $availTextClass = 'text-[#B91C1C]';
+                    } elseif ($avail <= 5) {
+                        $statusKey = 'pending';
+                        $statusLabel = 'Menipis';
+                        $barColor = 'bg-[#CA8A04]';
+                        $availTextClass = 'text-[#A16207]';
+                    } else {
+                        $statusKey = 'success';
+                        $statusLabel = 'Aman';
+                        $barColor = 'bg-[#15803D]';
+                        $availTextClass = 'text-[#15803D]';
+                    }
+                @endphp
+
+                <section class="gn-panel flex flex-col justify-between p-4">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="truncate text-sm font-semibold text-[#18181B]">{{ $router->nama_router }}</h2>
+                                    <x-gn-status :status="$statusKey" :label="$statusLabel" class="text-xs" />
+                                </div>
+                                <p class="mt-0.5 truncate font-mono text-xs text-[#71717A]">
+                                    {{ $router->ip_host }}:{{ $router->api_port }} ({{ $router->lan_interface ?? '-' }})
+                                </p>
+                            </div>
+
+                            <form method="POST" action="{{ route('admin.slots.sync') }}" class="shrink-0">
+                                @csrf
+                                <input type="hidden" name="router_id" value="{{ $router->id }}">
+                                <button type="submit" class="gn-btn gn-btn-secondary gn-btn-sm">
+                                    <x-gn-icon name="refresh" class="h-3.5 w-3.5 text-[#52525B]" />
+                                    <span>Sync</span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="mt-2.5 text-xs text-[#52525B]">
+                            Sales:
+                            @if ($router->sales->isNotEmpty())
+                                <span class="font-mono font-medium text-[#18181B]">{{ $router->sales->pluck('kode_sales_ip')->join(', ') }}</span>
+                            @else
+                                <span class="text-[#71717A]">Belum dipetakan</span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <div
+                            class="h-1.5 w-full overflow-hidden rounded-full bg-[#E4E4E7]"
+                            role="progressbar"
+                            aria-valuenow="{{ $usedPercent }}"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-label="Pemakaian Slot {{ $router->nama_router }}">
+                            <div class="h-full rounded-full {{ $barColor }}" style="width: {{ $usedPercent }}%"></div>
+                        </div>
+
+                        <div class="mt-2.5 flex items-center justify-between border-t border-[#F4F4F5] pt-2.5 text-xs tabular-nums">
+                            <div>
+                                <span class="text-[#71717A]">Tersedia:</span>
+                                <span class="ml-1 font-mono font-semibold {{ $availTextClass }}">{{ $avail }}</span>
+                            </div>
+                            <div>
+                                <span class="text-[#71717A]">Terpakai:</span>
+                                <span class="ml-1 font-mono font-semibold text-[#18181B]">{{ $used }}</span>
+                            </div>
+                            <span class="font-mono text-[#71717A]">{{ $usedPercent }}%</span>
+                        </div>
+                    </div>
+                </section>
+            @empty
+                <div class="gn-panel col-span-full px-6 py-8 text-center text-[13px] text-[#52525B]">
+                    Belum ada router distribusi terdaftar. Tambahkan router distribusi melalui menu Master Router.
+                </div>
+            @endforelse
+        </div>
+
+        {{-- Filter Bar --}}
+        <form method="GET" action="{{ route('admin.slots.index') }}" class="gn-panel p-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+                <div class="lg:col-span-3">
+                    <label for="router_id" class="gn-label">Router distribusi</label>
+                    <div class="mt-1">
+                        <select id="router_id" name="router_id" class="gn-select">
+                            <option value="">Semua Router</option>
+                            @foreach ($distributionRouters as $r)
+                                <option value="{{ $r->id }}" @selected($filters['router_id'] === (string) $r->id)>
+                                    {{ $r->nama_router }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="status" class="block text-xs font-bold uppercase text-[#06233B]">Status Slot</label>
-                    <select
-                        id="status"
-                        name="status"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
-                        <option value="">Semua Status</option>
-                        <option value="available" @selected($filters['status']==='available' )>Available (Kosong)</option>
-                        <option value="used" @selected($filters['status']==='used' )>Used (Terpakai)</option>
-                    </select>
+                <div class="lg:col-span-3">
+                    <label for="status" class="gn-label">Status slot</label>
+                    <div class="mt-1">
+                        <select id="status" name="status" class="gn-select">
+                            <option value="">Semua Status</option>
+                            <option value="available" @selected($filters['status'] === 'available')>Available (Kosong)</option>
+                            <option value="used" @selected($filters['status'] === 'used')>Used (Terpakai)</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="q" class="block text-xs font-bold uppercase text-[#06233B]">Cari IP / Queue</label>
-                    <input
-                        id="q"
-                        name="q"
-                        type="text"
-                        value="{{ $filters['q'] }}"
-                        placeholder="Contoh: 172.16.103"
-                        class="mt-1 block min-h-[44px] w-full rounded-lg border-[1.5px] border-[#4A7396] bg-white px-3 py-2 text-sm font-semibold text-[#06233B]">
+                <div class="lg:col-span-4">
+                    <label for="q" class="gn-label">Cari IP / Simple Queue</label>
+                    <div class="relative mt-1">
+                        <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#71717A]">
+                            <x-gn-icon name="search" class="h-[15px] w-[15px]" />
+                        </span>
+                        <input
+                            id="q"
+                            name="q"
+                            type="text"
+                            value="{{ $filters['q'] }}"
+                            placeholder="Contoh: 172.16.103"
+                            class="gn-input pl-8 font-mono">
+                    </div>
                 </div>
 
-                <div class="flex items-end gap-2">
-                    <button
-                        type="submit"
-                        class="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-[#005F99] px-4 py-2 text-xs font-bold text-white hover:bg-[#054A78]">
-                        Saring Slot
-                    </button>
-                    <a
-                        href="{{ route('admin.slots.index') }}"
-                        class="inline-flex min-h-[44px] items-center justify-center rounded-lg border-[1.5px] border-[#4A7396] bg-[#EDF5FC] px-3 py-2 text-xs font-bold text-[#06233B] hover:bg-[#E0F2FE]">
-                        Reset
-                    </a>
+                <div class="flex items-center gap-2 lg:col-span-2 lg:justify-end">
+                    <button type="submit" class="gn-btn gn-btn-primary flex-1 lg:flex-none">Saring</button>
+                    @if ($hasActiveFilter)
+                        <a href="{{ route('admin.slots.index') }}" class="gn-btn gn-btn-ghost">Reset</a>
+                    @endif
                 </div>
             </div>
         </form>
 
-        <div class="overflow-hidden rounded-2xl border-[1.5px] border-[#4A7396] bg-white shadow-sm">
+        {{-- Slots Table --}}
+        <section class="gn-panel overflow-hidden">
+            <div class="gn-panel-head">
+                <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar slot IP</h2>
+                <span class="text-xs tabular-nums text-[#71717A]">
+                    @if ($slots->total() > 0)
+                        Menampilkan {{ $slots->firstItem() }}–{{ $slots->lastItem() }} dari {{ $slots->total() }} slot
+                    @else
+                        0 slot
+                    @endif
+                </span>
+            </div>
+
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#7FA6C9] text-left text-sm">
-                    <thead class="bg-[#072A47] text-xs font-bold uppercase tracking-wider text-white">
+                <table class="gn-table gn-table-responsive">
+                    <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3.5">Status</th>
-                            <th scope="col" class="px-4 py-3.5">IP Address</th>
-                            <th scope="col" class="px-4 py-3.5">Simple Queue Name</th>
-                            <th scope="col" class="px-4 py-3.5">Router Distribusi</th>
-                            <th scope="col" class="px-4 py-3.5">Queue .id</th>
-                            <th scope="col" class="px-4 py-3.5">Order PSB Terkait</th>
-                            <th scope="col" class="px-4 py-3.5">Sinkronisasi Terakhir</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">IP address</th>
+                            <th scope="col">Simple Queue</th>
+                            <th scope="col">Router distribusi</th>
+                            <th scope="col">Queue .id</th>
+                            <th scope="col">Order PSB terkait</th>
+                            <th scope="col">Sinkronisasi terakhir</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[#7FA6C9] bg-white">
+                    <tbody>
                         @forelse ($slots as $slot)
-                        <tr class="hover:bg-[#EDF5FC]/70">
-                            <td class="px-4 py-3">
-                                @if ($slot->status === 'available')
-                                <span class="inline-flex rounded-md border border-[#059669] bg-[#D1FAE5] px-2 py-0.5 font-mono text-xs font-bold text-[#065F46]">
-                                    AVAILABLE
-                                </span>
-                                @else
-                                <span class="inline-flex rounded-md border border-[#4A7396] bg-[#EDF5FC] px-2 py-0.5 font-mono text-xs font-bold text-[#06233B]">
-                                    USED
-                                </span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 font-mono font-extrabold text-[#005F99]">{{ $slot->ip_address }}</td>
-                            <td class="px-4 py-3 font-mono text-xs font-bold text-[#06233B]">{{ $slot->queue_name }}</td>
-                            <td class="px-4 py-3 font-semibold text-[#06233B]">{{ $slot->router?->nama_router }}</td>
-                            <td class="px-4 py-3 font-mono text-xs text-[#2C5270]">{{ $slot->queue_mk_id }}</td>
-                            <td class="px-4 py-3 text-xs text-[#2C5270]">
-                                @if ($slot->psbOrder)
-                                <span class="font-bold text-[#06233B]">{{ $slot->psbOrder->nama_pelanggan }}</span>
-                                <span>(#{{ $slot->psbOrder->id }})</span>
-                                @else
-                                <span>Belum terpakai</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 font-mono text-xs text-[#2C5270]">
-                                {{ $slot->updated_at?->format('d/m/Y H:i') }}
-                            </td>
-                        </tr>
+                            <tr>
+                                <td data-label="Status" class="whitespace-nowrap">
+                                    @if ($slot->status === 'available')
+                                        <x-gn-status status="success" label="Available" />
+                                    @else
+                                        <x-gn-status status="unmatched" label="Used" />
+                                    @endif
+                                </td>
+                                <td data-label="IP address" class="whitespace-nowrap font-mono font-medium text-[#18181B]">
+                                    {{ $slot->ip_address }}
+                                </td>
+                                <td data-label="Simple Queue" class="font-mono text-xs text-[#18181B]">
+                                    {{ $slot->queue_name }}
+                                </td>
+                                <td data-label="Router distribusi" class="whitespace-nowrap font-medium text-[#18181B]">
+                                    {{ $slot->router?->nama_router }}
+                                </td>
+                                <td data-label="Queue .id" class="whitespace-nowrap font-mono text-xs text-[#71717A]">
+                                    {{ $slot->queue_mk_id }}
+                                </td>
+                                <td data-label="Order PSB terkait" class="text-xs text-[#52525B]">
+                                    @if ($slot->psbOrder)
+                                        <span class="font-medium text-[#18181B]">{{ $slot->psbOrder->nama_pelanggan }}</span>
+                                        <span class="font-mono text-[#71717A]">(#{{ $slot->psbOrder->id }})</span>
+                                    @else
+                                        <span class="text-[#71717A]">Belum terpakai</span>
+                                    @endif
+                                </td>
+                                <td data-label="Sinkronisasi terakhir" class="whitespace-nowrap font-mono text-xs tabular-nums text-[#71717A]">
+                                    {{ $slot->updated_at?->format('d/m/Y H:i') }}
+                                </td>
+                            </tr>
                         @empty
-                        <tr>
-                            <td colspan="7" class="px-6 py-10 text-center text-sm text-[#2C5270]">
-                                Belum ada slot IP yang cocok dengan saringan ini. Tekan tombol Sync Semua Router Sekarang di kanan atas untuk menarik daftar antrean dari MikroTik.
-                            </td>
-                        </tr>
+                            <tr class="gn-empty-row">
+                                <td colspan="7" class="px-6 py-12 text-center">
+                                    <div class="text-sm font-medium text-[#18181B]">Belum ada slot IP yang cocok</div>
+                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                        Ubah saringan atau tekan tombol Sync semua router di kanan atas untuk menarik daftar antrean dari MikroTik.
+                                    </p>
+                                </td>
+                            </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
 
             @if ($slots->hasPages())
-            <div class="border-t border-[#7FA6C9] bg-[#EDF5FC] px-4 py-3">
-                {{ $slots->links() }}
-            </div>
+                <div class="gn-pagination">
+                    {{ $slots->links() }}
+                </div>
             @endif
-        </div>
+        </section>
     </div>
-</div>
 </div>
 @endsection

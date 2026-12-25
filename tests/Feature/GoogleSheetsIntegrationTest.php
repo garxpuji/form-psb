@@ -440,6 +440,17 @@ class GoogleSheetsIntegrationTest extends TestCase
             ->pluck('userEnteredValue.formulaValue')
             ->filter();
         $this->assertContains('=COUNTA(INDIRECT("\'ALL_PSB\'!A2:A"))', $formulas);
+        // The date filter covers G2 (from) through I2 (to), inclusive: 9 summary cells, 3 per-sales columns, and the daily table.
+        $this->assertContains('=DATE(YEAR(TODAY());MONTH(TODAY());1)', $formulas);
+        $this->assertContains('=TODAY()', $formulas);
+        $this->assertCount(13, $formulas->filter(
+            fn (string $formula): bool => str_contains($formula, '>=IF($G$2="";"";') && str_contains($formula, '<=IF($I$2="";"9999-12-31";')
+        ));
+        // The daily table starts at O10 (15th cell), under its own headers.
+        $rows = json_decode($capturedFormulaJson, true)['rows'];
+        $this->assertSame('RINCIAN PER HARI (PERIODE TERPILIH)', $rows[7]['values'][14]['userEnteredValue']['stringValue']);
+        $this->assertSame('Tanggal', $rows[8]['values'][14]['userEnteredValue']['stringValue']);
+        $this->assertStringContainsString('group by Col1, Col2', $rows[9]['values'][14]['userEnteredValue']['formulaValue']);
         // Every ALL_PSB range must be pinned: appended rows shift plain references past the data.
         foreach ($formulas as $formula) {
             $this->assertStringNotContainsString('ALL_PSB', preg_replace('/INDIRECT\("\'ALL_PSB\'![A-Z]2:[A-Z]"\)/', '', $formula));

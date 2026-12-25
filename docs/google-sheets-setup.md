@@ -69,7 +69,8 @@ php artisan gsheets:backfill --from=2026-12-01 --limit=100 --delay=4
 
 - Setiap order PSB yang berhasil provisioning ke MikroTik (baik `PPPoE` ODP upgrade maupun `Static IP` ODP belum upgrade) otomatis dikirim melalui queue worker ke:
   1. Tab **`ALL_PSB`** (rekap kronologis seluruh pemasangan).
-  2. Tab **`REKAP_SALES`** (rekapitulasi formula real-time total Sales vs Non-Sales, filter cepat per bulan, rincian per kode sales, dan rekap per bulan, dibuat otomatis 1 kali).
+  2. Tab **`REKAP_SALES`** (rekapitulasi formula real-time total Sales vs Non-Sales, filter rentang tanggal, rincian per kode sales, rekap per bulan, dan rincian per hari, dibuat otomatis 1 kali).
   3. Tab **`ODP <PREFIX>`** berdasarkan huruf awal nama ODP (`U15 B` -> `ODP U`, `K04 C` -> `ODP K`, `AX14` -> `ODP AX`, `GSMA-01` -> `ODP GSMA`).
+- Filter tanggal di `REKAP_SALES`: klik dua kali sel **Dari Tanggal** (`G2`) dan **Sampai Tanggal** (`I2`), lalu pilih tanggalnya. Awalnya berisi tanggal 1 bulan ini sampai hari ini. Isi tanggal yang sama untuk rekap satu hari, atau kosongkan untuk tanpa batas. Filter berlaku untuk ringkasan di kanan atas, rincian per kode sales, dan rincian per hari (kolom `O` sampai `S`). Filter kembali ke isi awal setiap `gsheets:setup-rekap --rebuild` dijalankan.
 - Jika tab tujuan belum ada di Spreadsheet, aplikasi otomatis membuatnya lengkap dengan 23 header kolom berwarna biru gelap dan `Freeze` baris 1.
 - Untuk ODP yang ingin diarahkan ke nama tab khusus atau Spreadsheet berbeda, isi kolom opsional **Tab Google Sheet** atau **Spreadsheet ID Override** pada menu **Master Data ODP**.

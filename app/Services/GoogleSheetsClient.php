@@ -374,6 +374,15 @@ class GoogleSheetsClient
             ['A', 'B', 'E', 'M'],
         );
         $monthExpr = "LEFT(TEXT({$colB}{$s}\"yyyy-mm-dd\"){$s}7)";
+        // Period filter: G2 is the first day and I2 the last day, both inclusive. An empty cell leaves that side open.
+        $dayExpr = "LEFT(TEXT({$colB}{$s}\"yyyy-mm-dd\"){$s}10)";
+        $inPeriod = "({$dayExpr}>=IF(\$G\$2=\"\"{$s}\"\"{$s}TEXT(\$G\$2{$s}\"yyyy-mm-dd\")))"
+            ."*({$dayExpr}<=IF(\$I\$2=\"\"{$s}\"9999-12-31\"{$s}TEXT(\$I\$2{$s}\"yyyy-mm-dd\")))";
+
+        // One pass over ALL_PSB: a row per day and sales code inside the period, newest day first.
+        $dailyFormula = "=IFERROR(ARRAYFORMULA(QUERY(HSTACK({$dayExpr}{$s}{$colM}{$s}({$colE}=\"PPPoE\")*1{$s}({$colE}=\"Static IP\")*1{$s}{$inPeriod}){$s}"
+            ."\"select Col1, Col2, count(Col1), sum(Col3), sum(Col4) where Col2 <> '' and Col5 = 1 group by Col1, Col2 order by Col1 desc, Col2 "
+            ."label count(Col1) '', sum(Col3) '', sum(Col4) ''\"{$s}0)){$s}\"Belum ada data\")";
 
         $navyBg = ['red' => round(7 / 255, 4), 'green' => round(42 / 255, 4), 'blue' => round(71 / 255, 4)];
         $tintBg = ['red' => round(237 / 255, 4), 'green' => round(245 / 255, 4), 'blue' => round(252 / 255, 4)];
@@ -419,7 +428,10 @@ class GoogleSheetsClient
             'backgroundColor' => $tintBg,
             'horizontalAlignment' => 'CENTER',
             'textFormat' => ['bold' => true, 'foregroundColor' => $accent],
+            // Spell out the month so day and month cannot be mixed up in any spreadsheet locale.
+            'numberFormat' => ['type' => 'DATE', 'pattern' => 'dd mmm yyyy'],
         ];
+        $filterNote = 'Klik dua kali untuk memilih tanggal. Isi tanggal yang sama di kedua kolom untuk rekap satu hari. Kosongkan untuk tanpa batas.';
 
         $rows = [
             ['values' => [$strCell('REKAPITULASI TOTAL PEMASANGAN (PSB)', $titleFmt)]],
@@ -429,8 +441,10 @@ class GoogleSheetsClient
                 $emptyCell(),
                 $emptyCell(),
                 $emptyCell(),
-                $strCell('Filter Bulan (YYYY-MM)', $boldLabelFmt),
-                $formulaCell("=TEXT(TODAY(){$s}\"yyyy-mm\")", $filterValFmt),
+                $strCell('Dari Tanggal', $boldLabelFmt),
+                $formulaCell("=DATE(YEAR(TODAY()){$s}MONTH(TODAY()){$s}1)", $filterValFmt) + ['note' => $filterNote],
+                $strCell('Sampai Tanggal', $boldLabelFmt),
+                $formulaCell('=TODAY()', $filterValFmt) + ['note' => $filterNote],
             ]],
             ['values' => [
                 $strCell('Kategori', $headerFmt),
@@ -438,7 +452,7 @@ class GoogleSheetsClient
                 $strCell('PPPoE (Upgrade)', $headerFmt),
                 $strCell('Static IP (Belum)', $headerFmt),
                 $emptyCell(),
-                $strCell('Kategori (Bulan Terpilih)', $headerFmt),
+                $strCell('Kategori (Periode Terpilih)', $headerFmt),
                 $strCell('Total', $headerFmt),
                 $strCell('PPPoE', $headerFmt),
                 $strCell('Static IP', $headerFmt),
@@ -449,10 +463,10 @@ class GoogleSheetsClient
                 $formulaCell("=COUNTIF({$colE}{$s}\"PPPoE\")", $numBoldFmt),
                 $formulaCell("=COUNTIF({$colE}{$s}\"Static IP\")", $numBoldFmt),
                 $emptyCell(),
-                $strCell('Total Bulan Terpilih', $boldLabelFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colA}<>\"\"))", $numBoldFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"PPPoE\"))", $numBoldFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"Static IP\"))", $numBoldFmt),
+                $strCell('Total Periode Terpilih', $boldLabelFmt),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colA}<>\"\"))", $numBoldFmt),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colE}=\"PPPoE\"))", $numBoldFmt),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colE}=\"Static IP\"))", $numBoldFmt),
             ]],
             ['values' => [
                 $strCell('Dengan Sales'),
@@ -460,10 +474,10 @@ class GoogleSheetsClient
                 $formulaCell("=COUNTIFS({$colE}{$s}\"PPPoE\"{$s}{$colM}{$s}\"<>TANPA SALES\"{$s}{$colM}{$s}\"<>\")", $numFmt),
                 $formulaCell("=COUNTIFS({$colE}{$s}\"Static IP\"{$s}{$colM}{$s}\"<>TANPA SALES\"{$s}{$colM}{$s}\"<>\")", $numFmt),
                 $emptyCell(),
-                $strCell('Dengan Sales (Bulan Terpilih)'),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colA}<>\"\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"PPPoE\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"Static IP\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
+                $strCell('Dengan Sales (Periode Terpilih)'),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colA}<>\"\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colE}=\"PPPoE\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colE}=\"Static IP\")*({$colM}<>\"TANPA SALES\")*({$colM}<>\"\"))", $numFmt),
             ]],
             ['values' => [
                 $strCell('Non-Sales (Tanpa Sales)'),
@@ -471,14 +485,14 @@ class GoogleSheetsClient
                 $formulaCell("=COUNTIFS({$colE}{$s}\"PPPoE\"{$s}{$colM}{$s}\"TANPA SALES\")", $numFmt),
                 $formulaCell("=COUNTIFS({$colE}{$s}\"Static IP\"{$s}{$colM}{$s}\"TANPA SALES\")", $numFmt),
                 $emptyCell(),
-                $strCell('Non-Sales (Bulan Terpilih)'),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colM}=\"TANPA SALES\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"PPPoE\")*({$colM}=\"TANPA SALES\"))", $numFmt),
-                $formulaCell("=SUMPRODUCT(({$monthExpr}=\$G\$2)*({$colE}=\"Static IP\")*({$colM}=\"TANPA SALES\"))", $numFmt),
+                $strCell('Non-Sales (Periode Terpilih)'),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colM}=\"TANPA SALES\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colE}=\"PPPoE\")*({$colM}=\"TANPA SALES\"))", $numFmt),
+                $formulaCell("=SUMPRODUCT({$inPeriod}*({$colE}=\"Static IP\")*({$colM}=\"TANPA SALES\"))", $numFmt),
             ]],
             ['values' => []],
             ['values' => [
-                $strCell('RINCIAN PER KODE SALES & NON-SALES', $sectionFmt),
+                $strCell('RINCIAN PER KODE SALES & NON-SALES (PERIODE TERPILIH)', $sectionFmt),
                 $emptyCell(),
                 $emptyCell(),
                 $emptyCell(),
@@ -486,6 +500,8 @@ class GoogleSheetsClient
                 $emptyCell(),
                 $emptyCell(),
                 $strCell('REKAPITULASI PER BULAN', $sectionFmt),
+                ...array_fill(0, 6, $emptyCell()),
+                $strCell('RINCIAN PER HARI (PERIODE TERPILIH)', $sectionFmt),
             ]],
             ['values' => [
                 $strCell('Kode Sales / Non-Sales', $headerFmt),
@@ -493,7 +509,7 @@ class GoogleSheetsClient
                 $strCell('Total PSB', $headerFmt),
                 $strCell('PPPoE', $headerFmt),
                 $strCell('Static IP', $headerFmt),
-                $strCell('Bulan Terpilih', $headerFmt),
+                $strCell('Semua Tanggal', $headerFmt),
                 $emptyCell(),
                 $strCell('Bulan (YYYY-MM)', $headerFmt),
                 $strCell('Total PSB', $headerFmt),
@@ -501,14 +517,20 @@ class GoogleSheetsClient
                 $strCell('Non-Sales', $headerFmt),
                 $strCell('PPPoE', $headerFmt),
                 $strCell('Static IP', $headerFmt),
+                $emptyCell(),
+                $strCell('Tanggal', $headerFmt),
+                $strCell('Kode Sales / Non-Sales', $headerFmt),
+                $strCell('Total PSB', $headerFmt),
+                $strCell('PPPoE', $headerFmt),
+                $strCell('Static IP', $headerFmt),
             ]],
             ['values' => [
                 $formulaCell("=IFERROR(SORT(UNIQUE(FILTER({$colM}{$s}{$colA}<>\"\"))){$s}\"Belum ada data\")"),
                 $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}IF(s=\"TANPA SALES\"{$s}\"Non-Sales\"{$s}\"Sales\"))))"),
+                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$colM}=s)*{$inPeriod}))))", $numFmt),
+                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$colM}=s)*{$inPeriod}*({$colE}=\"PPPoE\")))))", $numFmt),
+                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$colM}=s)*{$inPeriod}*({$colE}=\"Static IP\")))))", $numFmt),
                 $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIF({$colM}{$s}s))))", $numFmt),
-                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIFS({$colM}{$s}s{$s}{$colE}{$s}\"PPPoE\"))))", $numFmt),
-                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}COUNTIFS({$colM}{$s}s{$s}{$colE}{$s}\"Static IP\"))))", $numFmt),
-                $formulaCell("=MAP(A10:A250{$s}LAMBDA(s{$s}IF(OR(s=\"\"{$s}s=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$colM}=s)*({$monthExpr}=\$G\$2)))))", $numFmt),
                 $emptyCell(),
                 $formulaCell("=IFERROR(SORT(UNIQUE(FILTER(LEFT(TEXT({$colB}{$s}\"yyyy-mm-dd\"){$s}7){$s}{$colA}<>\"\")){$s}1{$s}FALSE){$s}\"Belum ada data\")"),
                 $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colA}<>\"\")))))", $numFmt),
@@ -516,17 +538,53 @@ class GoogleSheetsClient
                 $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colM}=\"TANPA SALES\")))))", $numFmt),
                 $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colE}=\"PPPoE\")))))", $numFmt),
                 $formulaCell("=MAP(H10:H120{$s}LAMBDA(m{$s}IF(OR(m=\"\"{$s}m=\"Belum ada data\"){$s}\"\"{$s}SUMPRODUCT(({$monthExpr}=m)*({$colE}=\"Static IP\")))))", $numFmt),
+                $emptyCell(),
+                $formulaCell($dailyFormula),
             ]],
         ];
 
         $borderStyle = ['style' => 'SOLID', 'color' => $borderColor];
+        $filterBorder = ['style' => 'SOLID_MEDIUM', 'color' => $accent];
+
+        // G2 and I2: outline the cell and accept valid dates only, which also enables the date picker.
+        $filterCellRequests = [];
+        foreach ([6, 8] as $column) {
+            $range = ['sheetId' => $sheetId, 'startRowIndex' => 1, 'endRowIndex' => 2, 'startColumnIndex' => $column, 'endColumnIndex' => $column + 1];
+            $filterCellRequests[] = [
+                'updateBorders' => [
+                    'range' => $range,
+                    'top' => $filterBorder,
+                    'bottom' => $filterBorder,
+                    'left' => $filterBorder,
+                    'right' => $filterBorder,
+                ],
+            ];
+            // Fixed width: a date that does not fit its column is shown as "###".
+            $filterCellRequests[] = [
+                'updateDimensionProperties' => [
+                    'range' => ['sheetId' => $sheetId, 'dimension' => 'COLUMNS', 'startIndex' => $column, 'endIndex' => $column + 1],
+                    'properties' => ['pixelSize' => 110],
+                    'fields' => 'pixelSize',
+                ],
+            ];
+            $filterCellRequests[] = [
+                'setDataValidation' => [
+                    'range' => $range,
+                    'rule' => [
+                        'condition' => ['type' => 'DATE_IS_VALID'],
+                        'inputMessage' => 'Isi dengan tanggal yang valid.',
+                        'strict' => true,
+                    ],
+                ],
+            ];
+        }
 
         return [
             [
                 'updateCells' => [
                     'start' => ['sheetId' => $sheetId, 'rowIndex' => 0, 'columnIndex' => 0],
                     'rows' => $rows,
-                    'fields' => 'userEnteredValue,userEnteredFormat',
+                    'fields' => 'userEnteredValue,userEnteredFormat,note',
                 ],
             ],
             [
@@ -552,24 +610,16 @@ class GoogleSheetsClient
                 ],
             ],
             [
-                'updateBorders' => [
-                    'range' => ['sheetId' => $sheetId, 'startRowIndex' => 1, 'endRowIndex' => 2, 'startColumnIndex' => 6, 'endColumnIndex' => 7],
-                    'top' => ['style' => 'SOLID_MEDIUM', 'color' => $accent],
-                    'bottom' => ['style' => 'SOLID_MEDIUM', 'color' => $accent],
-                    'left' => ['style' => 'SOLID_MEDIUM', 'color' => $accent],
-                    'right' => ['style' => 'SOLID_MEDIUM', 'color' => $accent],
-                ],
-            ],
-            [
                 'autoResizeDimensions' => [
                     'dimensions' => [
                         'sheetId' => $sheetId,
                         'dimension' => 'COLUMNS',
                         'startIndex' => 0,
-                        'endIndex' => 13,
+                        'endIndex' => 19,
                     ],
                 ],
             ],
+            ...$filterCellRequests,
         ];
     }
 

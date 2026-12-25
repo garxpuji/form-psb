@@ -31,12 +31,11 @@
                 {{-- Left/Main Stage: Full Uncropped Photo + Controls --}}
                 <div class="noc-dark-surface flex flex-col justify-between bg-[#18191E] p-3.5 text-white sm:p-5 lg:col-span-8">
                     {{-- Photo Category Selector Pills --}}
-                    <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Pilih foto dokumentasi PSB">
+                    <div class="flex flex-wrap gap-1.5" role="group" aria-label="Pilih foto dokumentasi PSB">
                         <template x-for="(photo, idx) in activePhotoModal.photos" :key="photo.field">
                             <button
                                 type="button"
-                                role="tab"
-                                :aria-selected="activePhotoIndex === idx ? 'true' : 'false'"
+                                :aria-pressed="activePhotoIndex === idx ? 'true' : 'false'"
                                 @click="activePhotoIndex = idx; photoRotation = 0;"
                                 class="min-h-[44px] sm:min-h-[36px] rounded-md border px-2.5 py-1 text-xs font-medium transition"
                                 :class="activePhotoIndex === idx ? 'border-[#393681] bg-[#393681] text-white' : 'border-[#2F313B] bg-[#202127] text-[#C7C9D1] hover:bg-[#2A2C35] hover:text-white'"

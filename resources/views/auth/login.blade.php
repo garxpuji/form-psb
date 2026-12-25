@@ -20,8 +20,8 @@
 
         @if ($errors->any())
         <div class="mb-5 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#B91C1C]" role="alert">
-            @foreach ($errors->all() as $err)
-            <p>{{ $err }}</p>
+            @foreach ($errors->getMessages() as $field => $messages)
+            <p id="err-{{ $field }}">{{ implode(' ', $messages) }}</p>
             @endforeach
         </div>
         @endif
@@ -47,6 +47,7 @@
                     autocomplete="username"
                     autocapitalize="none"
                     aria-invalid="{{ $errors->has('username') ? 'true' : 'false' }}"
+                    @if ($errors->has('username')) aria-describedby="err-username" @endif
                     placeholder="Masukkan username"
                     class="block min-h-[44px] w-full rounded-md border {{ $errors->has('username') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white' }} px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
             </div>
@@ -63,6 +64,7 @@
                         required
                         autocomplete="current-password"
                         aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
+                        @if ($errors->has('password')) aria-describedby="err-password" @endif
                         placeholder="Masukkan password"
                         class="block min-h-[44px] w-full rounded-md border {{ $errors->has('password') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white' }} py-2.5 pl-3 pr-12 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
                     <button

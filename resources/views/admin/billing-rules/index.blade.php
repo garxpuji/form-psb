@@ -51,6 +51,7 @@
                     <input
                         type="file"
                         name="csv_file"
+                        aria-label="File CSV rule billing"
                         accept=".csv,.txt"
                         required
                         class="gn-input flex-1 py-1.5 text-xs file:mr-3 file:rounded file:border-0 file:bg-[#F4F4F5] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-[#18181B]">
@@ -246,8 +247,8 @@
                             class="gn-input mt-1">
                     </div>
 
-                    <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                        <label for="create_rule_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                    <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                        <label for="create_rule_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                             <input
                                 id="create_rule_active"
                                 type="checkbox"
@@ -538,8 +539,8 @@
                                 class="gn-input mt-1">
                         </div>
 
-                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                            <label for="edit_rule_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                            <label for="edit_rule_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                                 <input
                                     id="edit_rule_active"
                                     type="checkbox"

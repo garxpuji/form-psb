@@ -84,8 +84,8 @@
                     </div>
                 </div>
 
-                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                    <label for="create_user_is_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                    <label for="create_user_is_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                         <input
                             id="create_user_is_active"
                             type="checkbox"
@@ -300,8 +300,8 @@
                             </select>
                         </div>
 
-                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                            <label for="edit_user_is_active" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                            <label for="edit_user_is_active" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                                 <input
                                     id="edit_user_is_active"
                                     type="checkbox"

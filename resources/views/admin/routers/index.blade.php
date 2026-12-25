@@ -110,8 +110,8 @@
                     </div>
                 </div>
 
-                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                    <label for="create_is_pppoe_server" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                    <label for="create_is_pppoe_server" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                         <input
                             id="create_is_pppoe_server"
                             type="checkbox"
@@ -352,8 +352,8 @@
                                 class="gn-input mt-1">
                         </div>
 
-                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 py-2.5">
-                            <label for="edit_is_pppoe_server" class="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[#18181B]">
+                        <div class="rounded-md border border-[#E4E4E7] bg-[#FAFAFB] px-3 sm:py-2.5">
+                            <label for="edit_is_pppoe_server" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 sm:min-h-0 text-[13px] font-medium text-[#18181B]">
                                 <input
                                     id="edit_is_pppoe_server"
                                     type="checkbox"

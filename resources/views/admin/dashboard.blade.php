@@ -732,6 +732,7 @@
                                     x-show="activeOrderDetail.hasil_poe_ip"
                                     type="button"
                                     @click="copyValue(activeOrderDetail.hasil_poe_ip, 'poe')"
+                                    :aria-label="copiedField === 'poe' ? 'Tersalin: POE / IP' : 'Salin POE / IP'"
                                     class="inline-flex min-h-[44px] shrink-0 items-center rounded px-2.5 py-0.5 text-xs sm:min-h-0 sm:px-1.5 font-medium text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]"
                                     x-text="copiedField === 'poe' ? 'Tersalin' : 'Salin'"></button>
                             </dd>
@@ -749,6 +750,7 @@
                                 <button
                                     type="button"
                                     @click="copyValue(activeOrderDetail.mac_address, 'mac')"
+                                    :aria-label="(copiedField === 'mac' ? 'Tersalin: ' : 'Salin ') + activeOrderDetail.device_label + ' ONT'"
                                     class="inline-flex min-h-[44px] shrink-0 items-center rounded px-2.5 py-0.5 text-xs sm:min-h-0 sm:px-1.5 font-medium text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]"
                                     x-text="copiedField === 'mac' ? 'Tersalin' : 'Salin'"></button>
                             </dd>

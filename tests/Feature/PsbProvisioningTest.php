@@ -575,6 +575,19 @@ class PsbProvisioningTest extends TestCase
         }
     }
 
+    public function test_login_error_is_linked_to_its_field(): void
+    {
+        $this->get('/login')->assertOk()->assertDontSee('aria-describedby', false);
+
+        $this->followingRedirects()
+            ->from('/login')
+            ->post('/login', ['username' => 'tidak-terdaftar', 'password' => 'salah'])
+            ->assertOk()
+            ->assertSee('id="err-username"', false)
+            ->assertSee('aria-describedby="err-username"', false)
+            ->assertDontSee('aria-describedby="err-password"', false);
+    }
+
     public function test_psb_form_discloses_that_ktp_photo_is_sent_to_telegram(): void
     {
         $technician = User::where('username', 'andri')->firstOrFail();

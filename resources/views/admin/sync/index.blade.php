@@ -157,7 +157,7 @@
                         </div>
                     </div>
 
-                    <label class="mt-3 flex items-start gap-2 text-xs text-[#52525B]">
+                    <label class="mt-3 flex min-h-[44px] items-center gap-2 text-xs sm:min-h-0 sm:items-start text-[#52525B]">
                         <input
                             type="checkbox"
                             name="include_unmatched"
@@ -239,7 +239,7 @@
             <div class="border-t border-[#E4E4E7]">
                 <form method="POST" action="{{ route('admin.sync.gsheets') }}" class="px-4 py-3.5">
                     @csrf
-                    <label class="flex items-start gap-2 text-xs text-[#52525B]">
+                    <label class="flex min-h-[44px] items-center gap-2 text-xs sm:min-h-0 sm:items-start text-[#52525B]">
                         <input
                             type="checkbox"
                             name="include_unsynced"

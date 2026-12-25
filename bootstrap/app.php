@@ -32,5 +32,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Never keep the billing HMAC secret in the session after a failed form submit.
+        $exceptions->dontFlash('api_secret');
     })->create();

@@ -17,6 +17,7 @@
                     <button
                         type="button"
                         @click="showImport = !showImport"
+                        data-opens-form="import"
                         :aria-expanded="showImport"
                         class="gn-btn gn-btn-hero-primary">
                         <x-gn-icon name="plus" class="h-4 w-4" />
@@ -48,6 +49,7 @@
                 </p>
                 <form method="POST" action="{{ route('admin.billing-rules.import') }}" enctype="multipart/form-data" class="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
                     @csrf
+                    <input type="hidden" name="_form" value="import">
                     <input
                         type="file"
                         name="csv_file"
@@ -165,6 +167,7 @@
 
                 <form method="POST" action="{{ route('admin.billing-rules.store') }}" class="space-y-3.5 p-4">
                     @csrf
+                    <input type="hidden" name="_form" value="create">
                     <div>
                         <label for="rule_tenant_id" class="gn-label">Tenant billing tujuan</label>
                         <div class="mt-1">
@@ -369,6 +372,7 @@
                                             <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                                 <button
                                                     type="button"
+                                                    data-opens-form="edit-{{ $rule->id }}"
                                                     @click="editingRule = @js([
                                                         'id' => $rule->id,
                                                         'billing_tenant_id' => $rule->billing_tenant_id,
@@ -447,6 +451,7 @@
                 <form method="POST" :action="'/admin/billing-rules/' + editingRule.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingRule.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_rule_tenant" class="gn-label">Tenant tujuan</label>

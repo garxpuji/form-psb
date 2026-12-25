@@ -23,6 +23,7 @@
 
             <form method="POST" action="{{ route('admin.telegram-groups.store') }}" class="space-y-3.5 p-4">
                 @csrf
+                <input type="hidden" name="_form" value="create">
                 <div>
                     <label for="nama_grup" class="gn-label">Nama grup</label>
                     <input
@@ -124,6 +125,7 @@
                                     <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
                                             type="button"
+                                            data-opens-form="edit-{{ $group->id }}"
                                             @click="editingGroup = @js($group)"
                                             class="gn-btn gn-btn-secondary gn-btn-sm">
                                             Edit
@@ -189,6 +191,7 @@
                 <form method="POST" :action="'/admin/telegram-groups/' + editingGroup.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingGroup.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_nama_grup" class="gn-label">Nama grup</label>

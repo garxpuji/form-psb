@@ -11,16 +11,17 @@ const nativeSelectValueDescriptor = Object.getOwnPropertyDescriptor(
  */
 export function mirrorSelectErrorState(select, tomSelect) {
     const input = tomSelect.control_input;
-    const describedBy = select.getAttribute('aria-describedby');
-    if (describedBy) {
-        input.setAttribute('aria-describedby', describedBy);
-    }
-
-    const syncInvalid = () => {
+    const syncErrorState = () => {
+        const describedBy = select.getAttribute('aria-describedby');
+        if (describedBy) {
+            input.setAttribute('aria-describedby', describedBy);
+        } else {
+            input.removeAttribute('aria-describedby');
+        }
         input.setAttribute('aria-invalid', select.getAttribute('aria-invalid') === 'true' ? 'true' : 'false');
     };
-    syncInvalid();
-    new MutationObserver(syncInvalid).observe(select, { attributes: true, attributeFilter: ['aria-invalid'] });
+    syncErrorState();
+    new MutationObserver(syncErrorState).observe(select, { attributes: true, attributeFilter: ['aria-invalid', 'aria-describedby'] });
 }
 
 /**

@@ -351,7 +351,14 @@
                 @endif
 
                 @if ($errors->any())
-                <div class="mb-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#B91C1C]" role="alert">
+                @php
+                $formErrors = old('_form') === null ? null : json_encode([
+                    'form' => old('_form'),
+                    'errors' => $errors->getMessages(),
+                    'old' => (object) \Illuminate\Support\Arr::except(old(), ['_form', '_token', '_method']),
+                ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+                @endphp
+                <div id="admin-error-summary" @if ($formErrors) data-form-errors="{{ $formErrors }}" @endif class="mb-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#B91C1C]" role="alert">
                     <div class="font-semibold">Periksa kembali isian berikut:</div>
                     <ul class="mt-1 list-inside list-disc space-y-0.5 text-xs">
                         @foreach ($errors->all() as $error)

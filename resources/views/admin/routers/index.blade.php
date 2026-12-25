@@ -42,6 +42,7 @@
 
             <form method="POST" action="{{ route('admin.routers.store') }}" class="space-y-3.5 p-4">
                 @csrf
+                <input type="hidden" name="_form" value="create">
                 <div>
                     <label for="nama_router" class="gn-label">Nama router</label>
                     <input
@@ -225,6 +226,7 @@
                                             :target="$router->nama_router" />
                                         <button
                                             type="button"
+                                            data-opens-form="edit-{{ $router->id }}"
                                             @click="editingRouter = @js([
                                                 'id' => $router->id,
                                                 'nama_router' => $router->nama_router,
@@ -293,6 +295,7 @@
                 <form method="POST" :action="'/admin/routers/' + editingRouter.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingRouter.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_nama_router" class="gn-label">Nama router</label>

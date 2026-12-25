@@ -45,6 +45,7 @@
                     <button
                         type="button"
                         @click="showImport = !showImport"
+                        data-opens-form="import"
                         :aria-expanded="showImport"
                         class="gn-btn gn-btn-hero-primary">
                         <x-gn-icon name="plus" class="h-4 w-4" />
@@ -97,6 +98,7 @@
                 </p>
                 <form method="POST" action="{{ route('admin.billing-tenants.import') }}" enctype="multipart/form-data" class="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
                     @csrf
+                    <input type="hidden" name="_form" value="import">
                     <input
                         type="file"
                         name="csv_file"
@@ -121,13 +123,13 @@
 
                 <form method="POST" action="{{ route('admin.billing-tenants.store') }}" class="space-y-3.5 p-4">
                     @csrf
+                    <input type="hidden" name="_form" value="create">
                     <div>
                         <label for="tenant_code" class="gn-label">Kode tenant (subdomain)</label>
                         <input
                             id="tenant_code"
                             type="text"
                             name="code"
-                            value="{{ old('code') }}"
                             required
                             placeholder="bill2-gmi.gayuh.net.id"
                             class="gn-input mt-1 font-mono">
@@ -139,7 +141,6 @@
                             id="tenant_name"
                             type="text"
                             name="name"
-                            value="{{ old('name') }}"
                             required
                             placeholder="Billing GMI"
                             class="gn-input mt-1">
@@ -151,7 +152,6 @@
                             id="tenant_base_url"
                             type="url"
                             name="base_url"
-                            value="{{ old('base_url') }}"
                             required
                             placeholder="https://bill2-gmi.gayuh.net.id"
                             class="gn-input mt-1 font-mono">
@@ -164,7 +164,7 @@
                                 id="tenant_endpoint_path"
                                 type="text"
                                 name="endpoint_path"
-                                value="{{ old('endpoint_path', '/api/psb/customers') }}"
+                                value="/api/psb/customers"
                                 required
                                 class="gn-input mt-1 font-mono text-xs">
                         </div>
@@ -174,7 +174,7 @@
                                 id="tenant_health_path"
                                 type="text"
                                 name="health_path"
-                                value="{{ old('health_path', '/api/psb/health') }}"
+                                value="/api/psb/health"
                                 required
                                 class="gn-input mt-1 font-mono text-xs">
                         </div>
@@ -201,7 +201,7 @@
                                 name="timeout_seconds"
                                 min="3"
                                 max="60"
-                                value="{{ old('timeout_seconds', 10) }}"
+                                value="10"
                                 required
                                 class="gn-input mt-1 font-mono tabular-nums">
                         </div>
@@ -330,6 +330,7 @@
                                                     :target="$tenant->code" />
                                                 <button
                                                     type="button"
+                                                    data-opens-form="edit-{{ $tenant->id }}"
                                                     @click="editingTenant = @js([
                                                         'id' => $tenant->id,
                                                         'code' => $tenant->code,
@@ -407,6 +408,7 @@
                 <form method="POST" :action="'/admin/billing-tenants/' + editingTenant.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingTenant.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_tenant_code" class="gn-label">Kode tenant</label>

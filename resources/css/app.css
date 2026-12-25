@@ -569,6 +569,12 @@ select[aria-invalid="true"] + .ts-wrapper.single .ts-control {
         }
     }
 
+    .gn-input[aria-invalid="true"],
+    .gn-select[aria-invalid="true"] {
+        border-color: var(--color-status-danger-ink, #B91C1C);
+        background: var(--color-status-danger-bg, #FEF2F2);
+    }
+
     .gn-input:focus,
     .gn-select:focus {
         border-color: var(--color-action-primary, #393681);

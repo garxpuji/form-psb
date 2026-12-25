@@ -23,6 +23,7 @@
 
             <form method="POST" action="{{ route('admin.users.store') }}" class="space-y-3.5 p-4">
                 @csrf
+                <input type="hidden" name="_form" value="create">
                 <div>
                     <label for="user_name" class="gn-label">Nama tampilan teknisi</label>
                     <input
@@ -163,6 +164,7 @@
                                     <div class="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
                                         <button
                                             type="button"
+                                            data-opens-form="edit-{{ $u->id }}"
                                             @click="editingUser = @js([
                                                 'id' => $u->id,
                                                 'name' => $u->name,
@@ -232,6 +234,7 @@
                 <form method="POST" :action="'/admin/users/' + editingUser.id" class="flex min-h-0 flex-1 flex-col">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" :value="'edit-' + editingUser.id">
                     <div class="space-y-3.5 overflow-y-auto px-5 py-4">
                         <div>
                             <label for="edit_user_name" class="gn-label">Nama tampilan</label>

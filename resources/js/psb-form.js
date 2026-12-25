@@ -144,10 +144,8 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
             if (this.$refs.odpSelect && window.TomSelect) {
                 new window.TomSelect(this.$refs.odpSelect, {
                     create: false,
-                    sortField: {
-                        field: 'text',
-                        direction: 'asc',
-                    },
+                    maxOptions: null,
+                    sortField: '$order',
                     render: {
                         option: (data, escape) => {
                             const isUpgrade = data.status === 'upgrade';

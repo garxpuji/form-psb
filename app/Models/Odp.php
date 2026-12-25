@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,6 +37,43 @@ class Odp extends Model
         return [
             'last_seq' => 'integer',
         ];
+    }
+
+    /**
+     * Default master ODP prefix names (A-Z, AA-AZ, BA, GSA, GSB, GSK, GSMA).
+     *
+     * @return list<string>
+     */
+    public static function defaultMasterNames(): array
+    {
+        $singleLetters = range('A', 'Z');
+        $doubleALetters = array_map(
+            static fn (string $letter): string => 'A'.$letter,
+            range('A', 'Z')
+        );
+
+        return [
+            ...$singleLetters,
+            ...$doubleALetters,
+            'BA',
+            'GSA',
+            'GSB',
+            'GSK',
+            'GSMA',
+        ];
+    }
+
+    /**
+     * Order ODP prefixes naturally (A-Z, AA-AZ, BA, GSA/GSB/GSK, GSMA).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeOrderedByPrefix(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw('LENGTH(nama_odp) ASC')
+            ->orderBy('nama_odp');
     }
 
     /**

@@ -14,6 +14,7 @@ use App\Models\TelegramGroup;
 use App\Models\User;
 use App\Services\MikrotikProvisionerService;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\OdpSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Config;
@@ -862,26 +863,26 @@ class PsbProvisioningTest extends TestCase
         $admin = User::where('username', 'admin')->firstOrFail();
         $this->actingAs($admin)
             ->post(route('admin.odps.store'), [
-                'nama_odp' => 'aa',
+                'nama_odp' => 'bb',
                 'kode_odp' => '25',
                 'status_upgrade' => 'upgrade',
                 'last_seq' => 0,
             ])
             ->assertRedirect(route('admin.odps.index'));
 
-        $odpAa = Odp::where('nama_odp', 'AA')->firstOrFail();
+        $odpBb = Odp::where('nama_odp', 'BB')->firstOrFail();
         $paket = Paket::where('nama_paket', '10mbps')->firstOrFail();
         $teknisi = User::where('username', 'andri')->firstOrFail();
 
         // Repeating only the group name without detail suffix is rejected.
         $this->actingAs($teknisi)
             ->post('/psb', array_merge([
-                'nama_pelanggan' => 'Uji AA',
-                'alamat' => 'Jl. AA',
+                'nama_pelanggan' => 'Uji BB',
+                'alamat' => 'Jl. BB',
                 'shareloc' => 'https://www.google.com/maps?q=-6.2,106.8',
                 'no_tlp' => '081200001111',
-                'odp_id' => $odpAa->id,
-                'odp_detail' => 'AA',
+                'odp_id' => $odpBb->id,
+                'odp_detail' => 'BB',
                 'port' => 4,
                 'paket_id' => $paket->id,
                 'mac_address' => 'ZTEGC7654321',
@@ -894,16 +895,16 @@ class PsbProvisioningTest extends TestCase
 
         Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true], 200)]);
         $mockProvisioner = Mockery::mock(MikrotikProvisionerService::class)->makePartial();
-        $mockProvisioner->shouldReceive('provisionOrder')->once()->andReturn('25_01_01_00001_UJI_AA');
+        $mockProvisioner->shouldReceive('provisionOrder')->once()->andReturn('25_01_01_00001_UJI_BB');
         $this->app->instance(MikrotikProvisionerService::class, $mockProvisioner);
 
         $this->actingAs($teknisi)
             ->post('/psb', array_merge([
-                'nama_pelanggan' => 'Uji AA',
-                'alamat' => 'Jl. AA',
+                'nama_pelanggan' => 'Uji BB',
+                'alamat' => 'Jl. BB',
                 'shareloc' => 'https://www.google.com/maps?q=-6.2,106.8',
                 'no_tlp' => '081200001111',
-                'odp_id' => $odpAa->id,
+                'odp_id' => $odpBb->id,
                 'odp_detail' => '16c',
                 'port' => 4,
                 'paket_id' => $paket->id,
@@ -916,13 +917,47 @@ class PsbProvisioningTest extends TestCase
             ->assertRedirect(route('psb.create'));
 
         $order = PsbOrder::latest('id')->firstOrFail();
-        $this->assertSame('AA16C', $order->odp_label);
-        $this->assertSame('AA16C', $order->displayOdpName());
+        $this->assertSame('BB16C', $order->odp_label);
+        $this->assertSame('BB16C', $order->displayOdpName());
 
         Http::assertSent(function ($request): bool {
             return str_contains($request->url(), '/sendMessage')
-                && str_contains($request['text'], 'ODP          : AA16C')
+                && str_contains($request['text'], 'ODP          : BB16C')
                 && str_contains($request['text'], 'PORT         : 4');
         });
+    }
+
+    public function test_master_odp_prefixes_are_seeded_idempotently_and_ordered_naturally(): void
+    {
+        $expected = Odp::defaultMasterNames();
+        $this->assertCount(57, $expected);
+
+        $actualNames = Odp::query()->orderedByPrefix()->pluck('nama_odp')->all();
+        $this->assertSame($expected, $actualNames);
+
+        // Existing sample ODPs keep their configured codes and upgrade state.
+        $odpU = Odp::where('nama_odp', 'U')->firstOrFail();
+        $this->assertSame('12', $odpU->kode_odp);
+        $this->assertSame('upgrade', $odpU->status_upgrade);
+        $this->assertSame(767, $odpU->last_seq);
+
+        // Newly seeded master ODPs start with kode_odp "00" and status belum_upgrade.
+        foreach (['A', 'Z', 'AA', 'AZ', 'BA', 'GSK'] as $prefix) {
+            $odp = Odp::where('nama_odp', $prefix)->firstOrFail();
+            $this->assertSame('00', $odp->kode_odp);
+            $this->assertSame('belum_upgrade', $odp->status_upgrade);
+            $this->assertSame(0, $odp->last_seq);
+        }
+
+        // Re-running OdpSeeder must not overwrite edited ODP attributes.
+        $odpA = Odp::where('nama_odp', 'A')->firstOrFail();
+        $odpA->update(['kode_odp' => '21', 'status_upgrade' => 'upgrade', 'last_seq' => 9]);
+
+        $this->seed(OdpSeeder::class);
+
+        $odpA->refresh();
+        $this->assertSame('21', $odpA->kode_odp);
+        $this->assertSame('upgrade', $odpA->status_upgrade);
+        $this->assertSame(9, $odpA->last_seq);
     }
 }

@@ -21,7 +21,7 @@ class OdpController extends Controller
     {
         $odps = Odp::query()
             ->withCount('psbOrders')
-            ->orderBy('nama_odp')
+            ->orderedByPrefix()
             ->get();
 
         return view('admin.odps.index', [

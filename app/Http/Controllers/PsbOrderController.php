@@ -46,7 +46,7 @@ class PsbOrderController extends Controller
         }
 
         $odps = Odp::query()
-            ->orderBy('nama_odp')
+            ->orderedByPrefix()
             ->get();
 
         $pakets = Paket::query()

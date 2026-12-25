@@ -66,6 +66,7 @@ return [
         'tab_strategy' => (string) env('GOOGLE_SHEETS_TAB_STRATEGY', 'prefix'),
         'all_tab' => trim((string) env('GOOGLE_SHEETS_ALL_TAB', 'ALL_PSB')),
         'rekap_tab' => trim((string) env('GOOGLE_SHEETS_REKAP_TAB', 'REKAP_SALES')),
+        'date_tab' => trim((string) env('GOOGLE_SHEETS_DATE_TAB', 'DATA_PER_TANGGAL')),
         'timeout' => (int) env('GOOGLE_SHEETS_TIMEOUT', 15),
         'timezone' => (string) env('GOOGLE_SHEETS_TIMEZONE', 'Asia/Jakarta'),
     ],

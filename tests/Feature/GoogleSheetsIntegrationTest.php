@@ -43,6 +43,7 @@ class GoogleSheetsIntegrationTest extends TestCase
         Config::set('services.google_sheets.tab_strategy', 'prefix');
         Config::set('services.google_sheets.all_tab', 'ALL_PSB');
         Config::set('services.google_sheets.rekap_tab', 'REKAP_SALES');
+        Config::set('services.google_sheets.date_tab', 'DATA_PER_TANGGAL');
     }
 
     protected function tearDown(): void
@@ -207,11 +208,15 @@ class GoogleSheetsIntegrationTest extends TestCase
             }
 
             if ($request->method() === 'GET' && str_contains($url, '/values/')) {
-                return Http::response(['values' => [['Order ID']]], 200);
+                $tab = strstr(rawurldecode(basename((string) parse_url($url, PHP_URL_PATH))), '!', true);
+                $rows = array_filter($appendedPayloads, fn (array $payload): bool => $payload['tab'] === $tab);
+
+                return Http::response(['values' => [['Order ID'], ...array_map(fn (array $payload): array => [$payload['row'][0]], array_values($rows))]], 200);
             }
 
             if ($request->method() === 'POST' && str_contains($url, ':append')) {
                 $appendedPayloads[] = [
+                    'tab' => strstr(rawurldecode(basename((string) parse_url($url, PHP_URL_PATH))), '!', true),
                     'url' => $url,
                     'row' => $request->data()['values'][0] ?? [],
                 ];
@@ -233,7 +238,8 @@ class GoogleSheetsIntegrationTest extends TestCase
         $this->assertContains('ALL_PSB', $createdTabs);
         $this->assertContains('REKAP_SALES', $createdTabs);
         $this->assertContains('ODP U', $createdTabs);
-        $this->assertCount(1, $rekapBatchRequests);
+        $this->assertContains('DATA_PER_TANGGAL', $createdTabs);
+        $this->assertCount(2, $rekapBatchRequests);
         $this->assertCount(2, $appendedPayloads);
 
         $pppoeRow = $appendedPayloads[1]['row'];
@@ -262,6 +268,12 @@ class GoogleSheetsIntegrationTest extends TestCase
         $this->assertSame('KD-51247-PELANGGAN', $staticRow[6]);
         $this->assertSame('-', $staticRow[13]);
         $this->assertSame('14:79:F3:9E:31:5B', $staticRow[14]);
+
+        // Only the first order of a tab skips row insertion, so orders never copy the header colors.
+        $this->assertSame(
+            ['OVERWRITE', 'OVERWRITE', 'INSERT_ROWS', 'OVERWRITE'],
+            array_map(fn (array $payload): string => substr((string) strstr($payload['url'], 'insertDataOption='), 17), $appendedPayloads),
+        );
     }
 
     public function test_idempotency_skips_duplicate_append_when_order_tag_already_exists(): void
@@ -284,6 +296,7 @@ class GoogleSheetsIntegrationTest extends TestCase
                         ['properties' => ['sheetId' => 1, 'title' => 'ALL_PSB']],
                         ['properties' => ['sheetId' => 2, 'title' => 'REKAP_SALES']],
                         ['properties' => ['sheetId' => 3, 'title' => 'ODP U']],
+                        ['properties' => ['sheetId' => 4, 'title' => 'DATA_PER_TANGGAL']],
                     ],
                 ], 200);
             }
@@ -411,6 +424,7 @@ class GoogleSheetsIntegrationTest extends TestCase
                     'sheets' => [
                         ['properties' => ['sheetId' => 0, 'title' => 'ALL_PSB']],
                         ['properties' => ['sheetId' => 77, 'title' => 'REKAP_SALES']],
+                        ['properties' => ['sheetId' => 78, 'title' => 'DATA_PER_TANGGAL']],
                     ],
                 ], 200);
             }
@@ -419,7 +433,9 @@ class GoogleSheetsIntegrationTest extends TestCase
                 $reqs = $request->data()['requests'] ?? [];
                 if (isset($reqs[0]['updateCells'])) {
                     $updateCellsCount++;
-                    $capturedFormulaJson = json_encode($reqs[0]['updateCells'], JSON_UNESCAPED_SLASHES) ?: '';
+                    if ($reqs[0]['updateCells']['start']['sheetId'] === 77) {
+                        $capturedFormulaJson = json_encode($reqs[0]['updateCells'], JSON_UNESCAPED_SLASHES) ?: '';
+                    }
                 }
 
                 return Http::response(['replies' => []], 200);
@@ -434,11 +450,47 @@ class GoogleSheetsIntegrationTest extends TestCase
 
         // With --rebuild on in_ID locale, semicolon-separated formulas for Sales, Non-Sales, and monthly breakdown are written.
         $this->artisan('gsheets:setup-rekap', ['--rebuild' => true])->assertExitCode(0);
-        $this->assertSame(1, $updateCellsCount);
-        $this->assertStringContainsString("=COUNTA('ALL_PSB'!A2:A)", $capturedFormulaJson);
+        $this->assertSame(2, $updateCellsCount);
+        $formulas = collect(json_decode($capturedFormulaJson, true)['rows'])
+            ->flatMap(fn (array $row): array => $row['values'])
+            ->pluck('userEnteredValue.formulaValue')
+            ->filter();
+        $this->assertContains('=COUNTA(INDIRECT("\'ALL_PSB\'!A2:A"))', $formulas);
+        // The date filter covers G2 (from) through I2 (to), inclusive: 9 summary cells, 3 per-sales columns, and the daily table.
+        $this->assertContains('=DATE(YEAR(TODAY());MONTH(TODAY());1)', $formulas);
+        $this->assertContains('=TODAY()', $formulas);
+        $this->assertCount(13, $formulas->filter(
+            fn (string $formula): bool => str_contains($formula, '>=IF($G$2="";"";') && str_contains($formula, '<=IF($I$2="";"9999-12-31";')
+        ));
+        // The daily table starts at O10 (15th cell), under its own headers.
+        $rows = json_decode($capturedFormulaJson, true)['rows'];
+        $this->assertSame('RINCIAN PER HARI (PERIODE TERPILIH)', $rows[7]['values'][14]['userEnteredValue']['stringValue']);
+        $this->assertSame('Tanggal', $rows[8]['values'][14]['userEnteredValue']['stringValue']);
+        $this->assertStringContainsString('group by Col1, Col2', $rows[9]['values'][14]['userEnteredValue']['formulaValue']);
+        // Every ALL_PSB range must be pinned: appended rows shift plain references past the data.
+        foreach ($formulas as $formula) {
+            $this->assertStringNotContainsString('ALL_PSB', preg_replace('/INDIRECT\("\'ALL_PSB\'![A-Z]2:[A-Z]"\)/', '', $formula));
+        }
         $this->assertStringContainsString('TANPA SALES', $capturedFormulaJson);
         $this->assertStringContainsString('MAP(A10:A250;LAMBDA', $capturedFormulaJson);
         $this->assertStringContainsString('MAP(H10:H120;LAMBDA', $capturedFormulaJson);
+    }
+
+    public function test_date_tab_lists_all_order_columns_for_the_selected_period(): void
+    {
+        $rows = GoogleSheetsClient::buildDateTabBatchRequests(78, 'ALL_PSB', 'in_ID')[0]['updateCells']['rows'];
+
+        $this->assertSame(
+            GoogleSheetsClient::HEADERS,
+            array_map(fn (array $cell): string => $cell['userEnteredValue']['stringValue'], $rows[3]['values']),
+        );
+
+        $listFormula = $rows[4]['values'][0]['userEnteredValue']['formulaValue'];
+        $this->assertStringStartsWith('=IFERROR(SORT(FILTER(INDIRECT("\'ALL_PSB\'!A2:W");', $listFormula);
+        foreach ([$listFormula, $rows[1]['values'][5]['userEnteredValue']['formulaValue']] as $formula) {
+            $this->assertStringContainsString('>=IF($B$2="";"";', $formula);
+            $this->assertStringContainsString('<=IF($D$2="";"9999-12-31";', $formula);
+        }
     }
 
     public function test_google_sheets_hardening_401_token_refresh_token_uri_guard_audit_log_and_dashboard_filter(): void

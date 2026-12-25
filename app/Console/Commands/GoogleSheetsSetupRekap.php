@@ -13,7 +13,7 @@ class GoogleSheetsSetupRekap extends Command
         {--spreadsheet= : Override Spreadsheet ID opsional}
         {--rebuild : Tulis ulang seluruh rumus dan format pada tab rekap yang sudah ada}';
 
-    protected $description = 'Buat atau perbarui tab rekapitulasi pemasangan Sales & Non-Sales (REKAP_SALES) di Google Sheets';
+    protected $description = 'Buat atau perbarui tab rekapitulasi pemasangan Sales & Non-Sales (REKAP_SALES) dan data per tanggal (DATA_PER_TANGGAL) di Google Sheets';
 
     public function handle(GoogleSheetsClient $client): int
     {

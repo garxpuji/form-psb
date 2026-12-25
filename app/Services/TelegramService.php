@@ -319,6 +319,39 @@ class TelegramService
         return true;
     }
 
+    /**
+     * Send an operational alert to the NOC group, or to the ALL TEAM PSB group when no NOC chat is configured.
+     * Never throws, so scheduled monitors keep running while Telegram is down.
+     */
+    public function sendNocAlert(string $text): bool
+    {
+        try {
+            $chatId = (string) config('services.telegram.noc_chat_id', '');
+            $threadId = (int) config('services.telegram.noc_thread_id', 0);
+
+            if ($chatId === '') {
+                $group = TelegramGroup::where('is_all_team', true)->first();
+
+                if ($group === null) {
+                    Log::warning('TelegramService: Peringatan NOC tidak terkirim karena grup tujuan belum dikonfigurasi.');
+
+                    return false;
+                }
+
+                $chatId = (string) $group->chat_id;
+                $threadId = (int) $group->thread_id;
+            }
+
+            return $this->sendMessage(chatId: $chatId, text: $text, threadId: $threadId);
+        } catch (\Throwable $e) {
+            Log::error('TelegramService: Gagal mengirim peringatan NOC ke Telegram.', [
+                'error' => $this->redactBotToken($e->getMessage()),
+            ]);
+
+            return false;
+        }
+    }
+
     private function redactBotToken(string $message): string
     {
         $botToken = trim((string) config('services.telegram.bot_token', ''));

@@ -42,10 +42,12 @@ return [
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET', ''),
         'timeout' => (int) env('TELEGRAM_API_TIMEOUT', 15),
         'sync_timeout' => (int) env('TELEGRAM_SYNC_TIMEOUT', 5),
+        'noc_chat_id' => trim((string) env('TELEGRAM_NOC_CHAT_ID', '')),
+        'noc_thread_id' => (int) env('TELEGRAM_NOC_THREAD_ID', 0),
     ],
 
     'mikrotik' => [
-        'pppoe_default_password' => env('PPPOE_DEFAULT_PASSWORD', '123456'),
+        'pppoe_default_password' => env('PPPOE_DEFAULT_PASSWORD'),
         'timeout' => (int) env('MIKROTIK_API_TIMEOUT', 10),
         'attempts' => (int) env('MIKROTIK_API_ATTEMPTS', 2),
     ],

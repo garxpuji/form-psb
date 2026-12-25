@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Services\TelegramService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
@@ -20,15 +22,36 @@ Schedule::command('mikrotik:sync-slots')
 Schedule::command('queue:prune-batches --hours=48')
     ->daily();
 
-Schedule::call(function (): void {
+Schedule::call(function (TelegramService $telegramService): void {
     if (! Schema::hasTable('failed_jobs')) {
         return;
     }
 
+    $notifiedCountKey = 'failed-jobs:noc-notified-count';
     $failedCount = DB::table('failed_jobs')->count();
-    if ($failedCount > 0) {
-        Log::warning('Antrean produksi memiliki failed_jobs yang perlu diperiksa NOC.', [
-            'failed_jobs_count' => $failedCount,
-        ]);
+
+    if ($failedCount === 0) {
+        Cache::forget($notifiedCountKey);
+
+        return;
+    }
+
+    Log::warning('Antrean produksi memiliki failed_jobs yang perlu diperiksa NOC.', [
+        'failed_jobs_count' => $failedCount,
+    ]);
+
+    if ((int) Cache::get($notifiedCountKey, 0) === $failedCount) {
+        return;
+    }
+
+    // Counts only: job payloads and exceptions can contain customer data.
+    $sent = $telegramService->sendNocAlert(
+        "⚠️ [AUTO-NOC] {$failedCount} job antrean gagal dan perlu diperiksa.\n"
+        .'Buka menu Pusat Sinkronisasi di aplikasi PSB untuk melihat status dan menjalankan retry.'
+    );
+
+    // Remember the count only after delivery so a Telegram outage is retried on the next run.
+    if ($sent) {
+        Cache::forever($notifiedCountKey, $failedCount);
     }
 })->name('monitor-failed-jobs')->hourly()->withoutOverlapping();

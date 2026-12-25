@@ -21,6 +21,11 @@ use RuntimeException;
 class MikrotikProvisionerService
 {
     /**
+     * Values published in this public repository, so they must never reach a production router.
+     */
+    private const EXAMPLE_PPPOE_PASSWORDS = ['123456', 'GANTI_PASSWORD_PPPOE'];
+
+    /**
      * @var array{router_id: int, queue_name: ?string}|null
      */
     private ?array $lastProvisionContext = null;
@@ -186,6 +191,7 @@ class MikrotikProvisionerService
             throw new RuntimeException('Router PPPoE Server utama (is_pppoe_server = true) belum dikonfigurasi.');
         }
 
+        $defaultPassword = $this->pppoeDefaultPassword();
         $client = $this->createClient($pppoeRouter);
 
         // Serialize per-ODP PPPoE allocation via cache lock instead of holding an InnoDB row lock across network I/O.
@@ -232,7 +238,6 @@ class MikrotikProvisionerService
             $kodeSalesPppoe = $this->resolver()->defaultPppoeSalesCode($order->sales);
 
             $pppoeUsername = "{$odp->kode_odp}_01_{$kodeSalesPppoe}_{$paddedSeq}_{$cleanCustomerName}";
-            $defaultPassword = (string) config('services.mikrotik.pppoe_default_password', '123456');
             $comment = self::formatDateComment()." | ODP:{$order->displayOdpName()} P:{$order->port}";
 
             $addQuery = (new Query('/ppp/secret/add'))
@@ -265,6 +270,25 @@ class MikrotikProvisionerService
         } finally {
             $lock->release();
         }
+    }
+
+    private function pppoeDefaultPassword(): string
+    {
+        $password = (string) config('services.mikrotik.pppoe_default_password');
+
+        if (! app()->isProduction()) {
+            return $password;
+        }
+
+        if (trim($password) === '') {
+            throw new RuntimeException('PPPOE_DEFAULT_PASSWORD belum diisi di .env. Isi lalu jalankan php artisan config:cache.');
+        }
+
+        if (in_array(strtoupper(trim($password)), self::EXAMPLE_PPPOE_PASSWORDS, true)) {
+            throw new RuntimeException('PPPOE_DEFAULT_PASSWORD masih memakai nilai contoh. Ganti di .env lalu jalankan php artisan config:cache.');
+        }
+
+        return $password;
     }
 
     /**

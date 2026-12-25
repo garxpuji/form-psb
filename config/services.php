@@ -45,7 +45,7 @@ return [
     ],
 
     'mikrotik' => [
-        'pppoe_default_password' => env('PPPOE_DEFAULT_PASSWORD', '123456'),
+        'pppoe_default_password' => env('PPPOE_DEFAULT_PASSWORD'),
         'timeout' => (int) env('MIKROTIK_API_TIMEOUT', 10),
         'attempts' => (int) env('MIKROTIK_API_ATTEMPTS', 2),
     ],

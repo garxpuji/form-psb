@@ -47,8 +47,10 @@ QUEUE_CONNECTION=database
 
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_WEBHOOK_SECRET=
-PPPOE_DEFAULT_PASSWORD=123456
+PPPOE_DEFAULT_PASSWORD=GANTI_PASSWORD_PPPOE
 ```
+
+`PPPOE_DEFAULT_PASSWORD` dipakai untuk akun PPPoE pelanggan baru. Nilai contoh hanya berfungsi di development. Saat `APP_ENV=production`, provisioning PPPoE ditolak jika nilainya kosong atau masih contoh.
 
 4. **Jalankan migrasi, data awal (seeder), dan build aset**
 

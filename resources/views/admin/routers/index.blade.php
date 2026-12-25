@@ -118,7 +118,7 @@
                             name="is_pppoe_server"
                             value="1"
                             x-model="isPppoe"
-                            class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                            class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                         <span>Jadikan server PPPoE utama</span>
                     </label>
                 </div>
@@ -145,7 +145,7 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar router MikroTik</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">{{ $routers->count() }} router</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ $routers->count() }} router</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -186,7 +186,7 @@
                                             @forelse ($slotMeta['badges'] as $badge)
                                                 <span class="gn-chip {{ $resolveChipTone($badge['classes'] ?? '') }} font-mono">{{ $badge['label'] }}</span>
                                             @empty
-                                                <span class="text-xs text-[#71717A]">-</span>
+                                                <span class="text-xs text-ink-muted">-</span>
                                             @endforelse
                                         </div>
                                     @endif
@@ -196,7 +196,7 @@
                                     <div class="font-mono text-[13px] font-medium text-[#18181B]">
                                         {{ $router->ip_host }}:{{ $router->api_port }}
                                     </div>
-                                    <div class="mt-0.5 text-xs text-[#71717A]">
+                                    <div class="mt-0.5 text-xs text-ink-muted">
                                         {{ $router->username }}
                                         @if (! $router->is_pppoe_server && $router->lan_interface)
                                             &middot; <span class="font-mono">{{ $router->lan_interface }}</span>
@@ -206,12 +206,12 @@
 
                                 <td data-label="Slot IP" class="whitespace-nowrap text-xs">
                                     @if ($router->is_pppoe_server)
-                                        <span class="text-[#71717A]">Khusus PPPoE</span>
+                                        <span class="text-ink-muted">Khusus PPPoE</span>
                                     @else
                                         <div class="font-mono font-semibold tabular-nums {{ (int) $router->available_slots_count === 0 ? 'text-[#B91C1C]' : 'text-[#15803D]' }}">
                                             {{ $router->available_slots_count }} kosong
                                         </div>
-                                        <div class="mt-0.5 font-mono tabular-nums text-[#71717A]">
+                                        <div class="mt-0.5 font-mono tabular-nums text-ink-muted">
                                             {{ $router->used_slots_count }} terpakai
                                         </div>
                                     @endif
@@ -222,8 +222,7 @@
                                         <x-noc.connection-test
                                             :action="route('admin.routers.test-connection', $router)"
                                             label="Tes Koneksi"
-                                            :target="$router->nama_router"
-                                            variant="compact" />
+                                            :target="$router->nama_router" />
                                         <button
                                             type="button"
                                             @click="editingRouter = @js([
@@ -256,7 +255,7 @@
                             <tr class="gn-empty-row">
                                 <td colspan="5" class="px-6 py-12 text-center">
                                     <div class="text-sm font-medium text-[#18181B]">Belum ada router terdaftar</div>
-                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                    <p class="mt-1 text-[13px] text-ink-muted">
                                         Tambahkan router MikroTik melalui formulir di samping.
                                     </p>
                                 </td>
@@ -286,7 +285,7 @@
                         type="button"
                         @click="editingRouter = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -361,7 +360,7 @@
                                     name="is_pppoe_server"
                                     value="1"
                                     x-model="editingRouter.is_pppoe_server"
-                                    class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                                    class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                                 <span>Server PPPoE utama</span>
                             </label>
                         </div>

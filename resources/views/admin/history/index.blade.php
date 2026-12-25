@@ -84,7 +84,7 @@
                     <a
                         href="{{ $tab['url'] }}"
                         @if ($tab['active']) aria-current="page" @endif
-                        class="relative inline-flex shrink-0 items-center whitespace-nowrap py-2.5 text-[13px] transition {{ $tab['active'] ? 'font-semibold text-[#18181B]' : 'font-medium text-[#52525B] hover:text-[#18181B]' }}">
+                        class="relative inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap py-2.5 sm:min-h-0 text-[13px] transition {{ $tab['active'] ? 'font-semibold text-[#18181B]' : 'font-medium text-[#52525B] hover:text-[#18181B]' }}">
                         <span>{{ $tab['label'] }}</span>
                         @if ($tab['active'])
                             <span class="absolute inset-x-0 bottom-0 h-0.5 bg-[#393681]" aria-hidden="true"></span>
@@ -230,7 +230,7 @@
                     <label for="q" class="gn-label">Cari pelanggan / alamat / teknisi</label>
                     <div class="mt-1 flex items-center gap-2">
                         <div class="relative min-w-0 flex-1">
-                            <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#71717A]">
+                            <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted">
                                 <x-gn-icon name="search" class="h-[15px] w-[15px]" />
                             </span>
                             <input
@@ -254,27 +254,27 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Total pemasangan ({{ $periodLabel }})</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">{{ $orders->total() }} entri cocok</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ $orders->total() }} entri cocok</span>
             </div>
             <div class="grid grid-cols-2 divide-y divide-[#E4E4E7] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
                 <div class="px-4 py-3">
-                    <div class="text-xs text-[#71717A]">Total PSB</div>
+                    <div class="text-xs text-ink-muted">Total PSB</div>
                     <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-[#18181B]">{{ $summary['total'] }}</div>
                 </div>
                 <div class="px-4 py-3">
-                    <div class="text-xs text-[#71717A]">Dengan sales</div>
+                    <div class="text-xs text-ink-muted">Dengan sales</div>
                     <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-[#15803D]">{{ $summary['dengan_sales'] }}</div>
                 </div>
                 <div class="px-4 py-3">
-                    <div class="text-xs text-[#71717A]">Non-sales</div>
+                    <div class="text-xs text-ink-muted">Non-sales</div>
                     <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-[#A16207]">{{ $summary['tanpa_sales'] }}</div>
                 </div>
                 <div class="px-4 py-3">
-                    <div class="text-xs text-[#71717A]">PPPoE (Upgrade)</div>
+                    <div class="text-xs text-ink-muted">PPPoE (Upgrade)</div>
                     <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-[#393681]">{{ $summary['pppoe'] }}</div>
                 </div>
                 <div class="col-span-2 px-4 py-3 sm:col-span-1">
-                    <div class="text-xs text-[#71717A]">Static IP (Belum)</div>
+                    <div class="text-xs text-ink-muted">Static IP (Belum)</div>
                     <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-[#18181B]">{{ $summary['static_ip'] }}</div>
                 </div>
             </div>
@@ -287,7 +287,7 @@
                 <div class="gn-panel-head">
                     <div>
                         <h2 class="text-[13px] font-semibold text-[#18181B]">Rekapitulasi per sales</h2>
-                        <p class="mt-0.5 text-xs text-[#71717A]">Klik baris untuk menyaring daftar riwayat.</p>
+                        <p class="mt-0.5 text-xs text-ink-muted">Klik baris untuk menyaring daftar riwayat.</p>
                     </div>
                 </div>
 
@@ -310,7 +310,7 @@
                                     <td class="!py-2">
                                         <a
                                             href="{{ route('admin.riwayat.index', array_merge(request()->except('page'), ['filter_sales' => $row['filter_key']])) }}"
-                                            class="group flex min-h-[34px] items-center gap-1.5">
+                                            class="group flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5">
                                             @if ($row['is_tanpa_sales'])
                                                 <span class="gn-chip gn-chip-warning shrink-0 font-mono text-[11px]">TANPA SALES</span>
                                             @else
@@ -336,7 +336,7 @@
                 <div class="gn-panel-head">
                     <h2 class="text-[13px] font-semibold text-[#18181B]">
                         Daftar riwayat pemasangan
-                        <span class="ml-1 font-normal tabular-nums text-[#71717A]">({{ $orders->total() }} data)</span>
+                        <span class="ml-1 font-normal tabular-nums text-ink-muted">({{ $orders->total() }} data)</span>
                     </h2>
 
                     @if ($filters['filter_sales'] !== '')
@@ -365,7 +365,7 @@
                                 <tr>
                                     <td data-label="Tanggal" class="whitespace-nowrap font-mono text-xs tabular-nums">
                                         <div class="font-medium text-[#18181B]">{{ $order->created_at?->format('d/m/Y') }}</div>
-                                        <div class="mt-0.5 text-[#71717A]">{{ $order->created_at?->format('H:i:s') }}</div>
+                                        <div class="mt-0.5 text-ink-muted">{{ $order->created_at?->format('H:i:s') }}</div>
                                     </td>
 
                                     <td data-label="Sales">
@@ -374,21 +374,21 @@
                                             <div class="mt-1 text-xs text-[#52525B]">{{ $order->sales->nama_sales }}</div>
                                         @else
                                             <span class="gn-chip gn-chip-warning font-mono">TANPA SALES</span>
-                                            <div class="mt-1 text-xs text-[#71717A]">Langsung / kantor</div>
+                                            <div class="mt-1 text-xs text-ink-muted">Langsung / kantor</div>
                                         @endif
                                     </td>
 
                                     <td data-label="Pelanggan & lokasi" class="min-w-0 max-w-[260px]">
                                         <div class="font-medium text-[#18181B]">{{ $order->nama_pelanggan }}</div>
                                         <div class="mt-0.5 font-mono text-xs text-[#52525B]">{{ $order->no_tlp }}</div>
-                                        <div class="mt-0.5 break-words text-xs text-[#71717A]">{{ $order->alamat }}</div>
+                                        <div class="mt-0.5 break-words text-xs text-ink-muted">{{ $order->alamat }}</div>
                                         @if (! empty($order->shareloc))
                                             <div class="mt-1.5">
                                                 <a
                                                     href="{{ $order->safeSharelocUrl() }}"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    class="inline-flex items-center gap-1 text-xs font-medium text-[#393681] hover:underline">
+                                                    class="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-[#393681] hover:underline sm:min-h-0">
                                                     <x-gn-icon name="pin" class="h-3.5 w-3.5" />
                                                     <span>Buka Shareloc Maps</span>
                                                 </a>
@@ -416,7 +416,7 @@
                                         @else
                                             <x-gn-status status="failed" label="Gagal auto-config" class="text-xs" />
                                         @endif
-                                        <div class="mt-0.5 break-all font-mono text-xs text-[#71717A]">
+                                        <div class="mt-0.5 break-all font-mono text-xs text-ink-muted">
                                             {{ $order->deviceIdentifierLabel() }}: {{ $order->mac_address }}
                                         </div>
                                         <div class="mt-0.5 text-xs text-[#52525B]">
@@ -428,7 +428,7 @@
                                             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                                                 <x-gn-status status="success" :label="'Billing: ' . $order->billing_customer_id" class="font-mono text-xs" />
                                                 @if ($order->billingTenant)
-                                                    <span class="font-mono text-[11px] text-[#71717A]">{{ $order->billingTenant->code }}</span>
+                                                    <span class="font-mono text-[11px] text-ink-muted">{{ $order->billingTenant->code }}</span>
                                                 @endif
                                             </div>
                                         @elseif ($order->status_sync === 'success' && in_array($order->billing_status, ['failed', 'unmatched', 'pending'], true))
@@ -485,7 +485,7 @@
                                         <div class="text-sm font-medium text-[#18181B]">
                                             Belum ada data pemasangan pada periode atau kategori sales ini
                                         </div>
-                                        <p class="mt-1 text-[13px] text-[#71717A]">
+                                        <p class="mt-1 text-[13px] text-ink-muted">
                                             Pilih rentang periode lain (harian, mingguan, bulanan, tahunan, atau semua waktu) atau reset filter di atas.
                                         </p>
                                     </td>

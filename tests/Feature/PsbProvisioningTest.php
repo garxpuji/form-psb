@@ -545,7 +545,7 @@ class PsbProvisioningTest extends TestCase
         $this->assertSame('upgrade', $odp->fresh()->status_upgrade);
     }
 
-    public function test_all_ocean_blue_ui_pages_render_and_navigation_controls_work(): void
+    public function test_all_branded_ui_pages_render_and_navigation_controls_work(): void
     {
         $this->get('/login')
             ->assertOk()
@@ -572,6 +572,22 @@ class PsbProvisioningTest extends TestCase
                 ->get($url)
                 ->assertOk()
                 ->assertSee('#393681', false);
+        }
+    }
+
+    public function test_psb_form_discloses_that_ktp_photo_is_sent_to_telegram(): void
+    {
+        $technician = User::where('username', 'andri')->firstOrFail();
+
+        foreach ([true, false] as $ocrEnabled) {
+            config(['services.ktp_ocr.enabled' => $ocrEnabled]);
+
+            $this->actingAs($technician)
+                ->get(route('psb.create'))
+                ->assertOk()
+                ->assertSee('Dikirim ke grup Telegram tim & arsip NOC')
+                ->assertDontSee('terenkripsi')
+                ->assertDontSee('disimpan privat');
         }
     }
 

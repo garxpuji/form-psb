@@ -48,7 +48,7 @@
                     autocapitalize="none"
                     aria-invalid="{{ $errors->has('username') ? 'true' : 'false' }}"
                     placeholder="Masukkan username"
-                    class="block min-h-[44px] w-full rounded-md border {{ $errors->has('username') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white' }} px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
+                    class="block min-h-[44px] w-full rounded-md border {{ $errors->has('username') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white' }} px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
             </div>
 
             <div>
@@ -64,13 +64,13 @@
                         autocomplete="current-password"
                         aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
                         placeholder="Masukkan password"
-                        class="block min-h-[44px] w-full rounded-md border {{ $errors->has('password') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white' }} py-2.5 pl-3 pr-12 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
+                        class="block min-h-[44px] w-full rounded-md border {{ $errors->has('password') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white' }} py-2.5 pl-3 pr-12 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
                     <button
                         type="button"
                         @click="showPassword = !showPassword"
                         :aria-pressed="showPassword ? 'true' : 'false'"
                         :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
-                        class="absolute right-1 inline-flex h-[38px] w-[38px] items-center justify-center rounded text-[#52525B] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="absolute right-1 inline-flex h-11 w-11 items-center justify-center rounded text-[#52525B] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <span x-show="!showPassword">
                             <x-gn-icon name="eye" class="h-[18px] w-[18px]" />
                         </span>
@@ -81,14 +81,14 @@
                 </div>
             </div>
 
-            <label for="remember" class="inline-flex min-h-[40px] items-center gap-2.5 text-[13px] text-[#52525B] select-none">
+            <label for="remember" class="inline-flex min-h-[44px] items-center gap-2.5 text-[13px] text-[#52525B] select-none">
                 <input
                     id="remember"
                     name="remember"
                     type="checkbox"
                     value="1"
                     @checked(old('remember', true))
-                    class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] accent-[#393681]">
+                    class="h-4 w-4 shrink-0 rounded border-border-control accent-[#393681]">
                 <span>Ingat saya</span>
             </label>
 
@@ -111,7 +111,7 @@
             </button>
         </form>
 
-        <footer class="mt-8 flex items-center justify-center gap-2 text-xs text-[#71717A]">
+        <footer class="mt-8 flex items-center justify-center gap-2 text-xs text-ink-muted">
             <span>GayuhNet</span>
             <span class="inline-block h-[5px] w-[5px] rounded-full bg-[#F28B12]" aria-hidden="true"></span>
             <span>PSB</span>

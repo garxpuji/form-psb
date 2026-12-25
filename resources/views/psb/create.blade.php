@@ -58,11 +58,11 @@ $userInitials = collect(preg_split('/\s+/', trim((string) $user->name)) ?: [])
     ->implode('') ?: 'GN';
 
 $photoItems = [
-    ['field' => 'foto_mac_ont', 'title' => 'MAC ONT', 'hint' => 'Label serial & MAC di belakang ONT', 'private' => false],
-    ['field' => 'foto_odp', 'title' => 'ODP', 'hint' => 'Port ODP & redaman OPM terpasang', 'private' => false],
-    ['field' => 'foto_kertas_registrasi', 'title' => 'Kertas registrasi', 'hint' => 'Formulir registrasi fisik pelanggan', 'private' => false],
-    ['field' => 'foto_ktp_pelanggan', 'title' => 'KTP pelanggan', 'hint' => ($ktpOcrEnabled ?? false) ? 'Otomatis scan nama & disimpan privat' : 'Disimpan terenkripsi privat', 'private' => true],
-    ['field' => 'foto_rumah_pelanggan', 'title' => 'Rumah pelanggan', 'hint' => 'Tampak depan lokasi pemasangan', 'private' => false],
+    ['field' => 'foto_mac_ont', 'title' => 'MAC / SN ONT', 'hint' => 'Label serial & MAC di belakang ONT', 'sensitive' => false],
+    ['field' => 'foto_odp', 'title' => 'ODP', 'hint' => 'Port ODP & redaman OPM terpasang', 'sensitive' => false],
+    ['field' => 'foto_kertas_registrasi', 'title' => 'Kertas registrasi', 'hint' => 'Formulir registrasi fisik pelanggan', 'sensitive' => false],
+    ['field' => 'foto_ktp_pelanggan', 'title' => 'KTP pelanggan', 'hint' => ($ktpOcrEnabled ?? false) ? 'Nama terbaca otomatis. Dikirim ke grup Telegram tim & arsip NOC' : 'Dikirim ke grup Telegram tim & arsip NOC', 'sensitive' => true],
+    ['field' => 'foto_rumah_pelanggan', 'title' => 'Rumah pelanggan', 'hint' => 'Tampak depan lokasi pemasangan', 'sensitive' => false],
 ];
 @endphp
 
@@ -73,7 +73,7 @@ $photoItems = [
     <header class="sticky top-0 z-30 border-b border-[#E4E4E7] bg-white">
         <div class="mx-auto flex min-h-[52px] w-full max-w-[1200px] items-center justify-between gap-3 px-4 py-2 sm:px-6">
             <div class="flex min-w-0 items-center gap-2.5">
-                <a href="{{ route('psb.create') }}" class="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight text-[#18181B]">
+                <a href="{{ route('psb.create') }}" class="inline-flex min-h-[44px] items-center gap-2 text-[15px] font-semibold tracking-tight text-[#18181B]">
                     <span class="gn-mark" aria-hidden="true">
                         <img src="{{ asset('images/gayuhnet-logo.png') }}" alt="" width="480" height="420">
                     </span>
@@ -87,7 +87,7 @@ $photoItems = [
                 @if ($user->isAdmin())
                 <a
                     href="{{ route('admin.dashboard') }}"
-                    class="hidden min-h-[36px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-[13px] font-medium text-[#18181B] transition hover:bg-[#F4F4F5] sm:inline-flex">
+                    class="hidden min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-[13px] font-medium text-[#18181B] transition hover:bg-[#F4F4F5] sm:inline-flex">
                     <x-gn-icon name="monitor" class="h-3.5 w-3.5 text-[#52525B]" />
                     <span>Panel NOC</span>
                 </a>
@@ -100,12 +100,12 @@ $photoItems = [
                         :aria-expanded="userMenuOpen ? 'true' : 'false'"
                         aria-haspopup="menu"
                         aria-label="Menu akun {{ $user->name }}"
-                        class="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#E4E4E7] bg-white py-1 pl-1.5 pr-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                        class="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 rounded-full border border-[#E4E4E7] bg-white py-1 pl-1.5 pr-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
                         <span class="inline-flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#EEF0FA] text-xs font-semibold text-[#393681]">
                             {{ $userInitials }}
                         </span>
                         <span class="hidden max-w-[140px] truncate sm:inline">{{ $user->name }}</span>
-                        <x-gn-icon name="chevron-down" class="h-3.5 w-3.5 text-[#71717A]" />
+                        <x-gn-icon name="chevron-down" class="h-3.5 w-3.5 text-ink-muted" />
                     </button>
 
                     <div
@@ -115,14 +115,14 @@ $photoItems = [
                         class="absolute right-0 top-[calc(100%+6px)] z-40 w-56 rounded-lg border border-[#E4E4E7] bg-white p-1.5 shadow-lg">
                         <div class="mb-1 border-b border-[#E4E4E7] px-2.5 py-2">
                             <div class="truncate text-[13px] font-semibold text-[#18181B]">{{ $user->name }}</div>
-                            <div class="mt-0.5 font-mono text-xs text-[#71717A]">{{ strtoupper($user->role) }}</div>
+                            <div class="mt-0.5 font-mono text-xs text-ink-muted">{{ strtoupper($user->role) }}</div>
                         </div>
 
                         @if ($user->isAdmin())
                         <a
                             href="{{ route('admin.dashboard') }}"
                             role="menuitem"
-                            class="flex min-h-[38px] w-full items-center gap-2 rounded-md px-2.5 text-[13px] text-[#18181B] transition hover:bg-[#F4F4F5]">
+                            class="flex min-h-[44px] sm:min-h-[38px] w-full items-center gap-2 rounded-md px-2.5 text-[13px] text-[#18181B] transition hover:bg-[#F4F4F5]">
                             <x-gn-icon name="monitor" class="h-4 w-4 text-[#52525B]" />
                             <span>Panel Admin NOC</span>
                         </a>
@@ -133,7 +133,7 @@ $photoItems = [
                             <button
                                 type="submit"
                                 role="menuitem"
-                                class="flex min-h-[38px] w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] text-[#B91C1C] transition hover:bg-[#FEF2F2]">
+                                class="flex min-h-[44px] sm:min-h-[38px] w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] text-[#B91C1C] transition hover:bg-[#FEF2F2]">
                                 <x-gn-icon name="log-out" class="h-4 w-4" />
                                 <span>Keluar</span>
                             </button>
@@ -163,18 +163,24 @@ $photoItems = [
                 </div>
             </div>
 
-            <div class="flex items-center gap-3 text-xs text-[#71717A] tabular-nums">
+            <div class="flex items-center gap-3 text-xs text-ink-muted tabular-nums">
                 <span class="inline-flex items-center gap-1.5" :class="step1Complete() ? 'text-[#15803D] font-medium' : ''">
-                    <span class="h-1.5 w-1.5 rounded-full" :class="step1Complete() ? 'bg-[#15803D]' : 'bg-[#D4D4D8]'"></span>
+                    <span x-show="!(step1Complete())" class="h-2 w-2 rounded-full border border-border-control" aria-hidden="true"></span>
+                    <span x-show="step1Complete()" x-cloak><x-gn-icon name="check" class="h-3.5 w-3.5" /></span>
                     Pelanggan
+                    <span x-show="step1Complete()" x-cloak class="sr-only">(selesai)</span>
                 </span>
                 <span class="inline-flex items-center gap-1.5" :class="step2Complete() ? 'text-[#15803D] font-medium' : ''">
-                    <span class="h-1.5 w-1.5 rounded-full" :class="step2Complete() ? 'bg-[#15803D]' : 'bg-[#D4D4D8]'"></span>
+                    <span x-show="!(step2Complete())" class="h-2 w-2 rounded-full border border-border-control" aria-hidden="true"></span>
+                    <span x-show="step2Complete()" x-cloak><x-gn-icon name="check" class="h-3.5 w-3.5" /></span>
                     Jaringan &amp; perangkat
+                    <span x-show="step2Complete()" x-cloak class="sr-only">(selesai)</span>
                 </span>
                 <span class="inline-flex items-center gap-1.5" :class="uploadedPhotosCount() === 5 ? 'text-[#15803D] font-medium' : ''">
-                    <span class="h-1.5 w-1.5 rounded-full" :class="uploadedPhotosCount() === 5 ? 'bg-[#15803D]' : 'bg-[#D4D4D8]'"></span>
+                    <span x-show="!(uploadedPhotosCount() === 5)" class="h-2 w-2 rounded-full border border-border-control" aria-hidden="true"></span>
+                    <span x-show="uploadedPhotosCount() === 5" x-cloak><x-gn-icon name="check" class="h-3.5 w-3.5" /></span>
                     <span x-text="uploadedPhotosCount() + '/5 foto'">0/5 foto</span>
+                    <span x-show="uploadedPhotosCount() === 5" x-cloak class="sr-only">(selesai)</span>
                 </span>
             </div>
         </div>
@@ -198,6 +204,7 @@ $photoItems = [
                 action="{{ route('psb.store') }}"
                 enctype="multipart/form-data"
                 @submit="handleFormSubmit($event)"
+                @input="clearFieldError($event.target.name)"
                 class="space-y-8 lg:col-span-7 xl:col-span-8"
                 novalidate>
                 @csrf
@@ -205,7 +212,7 @@ $photoItems = [
                 {{-- 01 PELANGGAN --}}
                 <section aria-labelledby="sec-pelanggan">
                     <div class="mb-4 flex items-center gap-2 border-b border-[#E4E4E7] pb-2">
-                        <span class="font-mono text-xs font-semibold text-[#71717A]">01</span>
+                        <span class="font-mono text-xs font-semibold text-ink-muted">01</span>
                         <h2 id="sec-pelanggan" class="text-[15px] font-semibold text-[#18181B]">Pelanggan</h2>
                     </div>
 
@@ -228,7 +235,7 @@ $photoItems = [
                                             x-cloak
                                             type="button"
                                             @click="unlockKtpName()"
-                                            class="inline-flex min-h-[32px] items-center rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                                            class="inline-flex min-h-[44px] sm:min-h-[32px] items-center rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
                                             Koreksi
                                         </button>
                                         @if ($ktpOcrEnabled ?? false)
@@ -236,7 +243,7 @@ $photoItems = [
                                             type="button"
                                             @click="triggerKtpScan()"
                                             :disabled="scanningKtp"
-                                            class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
+                                            class="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
                                             <x-gn-icon name="scan" class="h-3.5 w-3.5" />
                                             <span x-text="scanningKtp ? 'Memindai...' : 'Scan KTP'">Scan KTP</span>
                                         </button>
@@ -246,6 +253,7 @@ $photoItems = [
                                 <input
                                     id="nama_pelanggan"
                                     name="nama_pelanggan"
+                                    aria-describedby="err-nama_pelanggan"
                                     type="text"
                                     x-model="namaPelanggan"
                                     :readonly="ktpNameLocked"
@@ -253,7 +261,7 @@ $photoItems = [
                                     :aria-invalid="hasFieldError('nama_pelanggan') ? 'true' : 'false'"
                                     placeholder="{{ ($ktpOcrEnabled ?? false) ? 'Klik Scan KTP atau ketik nama sesuai KTP' : 'Nama sesuai KTP' }}"
                                     class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                    :class="hasFieldError('nama_pelanggan') ? 'border-[#B91C1C] bg-[#FEF2F2]' : (ktpNameLocked ? 'border-[#BBF7D0] bg-[#F0FDF4]' : 'border-[#D4D4D8] bg-white')">
+                                    :class="hasFieldError('nama_pelanggan') ? 'border-[#B91C1C] bg-[#FEF2F2]' : (ktpNameLocked ? 'border-[#BBF7D0] bg-[#F0FDF4]' : 'border-border-control bg-white')">
                                 <p
                                     x-show="ktpScanStatus !== ''"
                                     x-cloak
@@ -261,7 +269,7 @@ $photoItems = [
                                     class="mt-1.5 text-xs font-medium"
                                     :class="ktpScanTone === 'success' ? 'text-[#15803D]' : (ktpScanTone === 'warning' ? 'text-[#A16207]' : 'text-[#393681]')"
                                     x-text="ktpScanStatus"></p>
-                                <p x-show="hasFieldError('nama_pelanggan')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('nama_pelanggan')"></p>
+                                <p id="err-nama_pelanggan" x-show="hasFieldError('nama_pelanggan')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('nama_pelanggan')"></p>
                             </div>
 
                             <div>
@@ -271,6 +279,7 @@ $photoItems = [
                                 <input
                                     id="no_tlp"
                                     name="no_tlp"
+                                    aria-describedby="err-no_tlp"
                                     type="tel"
                                     inputmode="tel"
                                     x-model="noTlp"
@@ -278,8 +287,8 @@ $photoItems = [
                                     :aria-invalid="hasFieldError('no_tlp') ? 'true' : 'false'"
                                     placeholder="08xx-xxxx-xxxx"
                                     class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                    :class="hasFieldError('no_tlp') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
-                                <p x-show="hasFieldError('no_tlp')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('no_tlp')"></p>
+                                    :class="hasFieldError('no_tlp') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
+                                <p id="err-no_tlp" x-show="hasFieldError('no_tlp')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('no_tlp')"></p>
                             </div>
                         </div>
 
@@ -290,14 +299,15 @@ $photoItems = [
                             <textarea
                                 id="alamat"
                                 name="alamat"
+                                aria-describedby="err-alamat"
                                 rows="2"
                                 x-model="alamat"
                                 required
                                 :aria-invalid="hasFieldError('alamat') ? 'true' : 'false'"
                                 placeholder="Jalan, RT/RW, desa atau patokan lokasi"
                                 class="block min-h-[68px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                :class="hasFieldError('alamat') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'"></textarea>
-                            <p x-show="hasFieldError('alamat')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('alamat')"></p>
+                                :class="hasFieldError('alamat') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'"></textarea>
+                            <p id="err-alamat" x-show="hasFieldError('alamat')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('alamat')"></p>
                         </div>
 
                         <div>
@@ -309,7 +319,7 @@ $photoItems = [
                                     type="button"
                                     @click="fetchCurrentGpsLocation()"
                                     :disabled="fetchingGps"
-                                    class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
+                                    class="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
                                     <x-gn-icon name="pin" class="h-3.5 w-3.5" />
                                     <span x-text="fetchingGps ? 'Mengambil GPS...' : 'Ambil GPS'">Ambil GPS</span>
                                 </button>
@@ -317,15 +327,16 @@ $photoItems = [
                             <input
                                 id="shareloc"
                                 name="shareloc"
+                                aria-describedby="err-shareloc"
                                 type="url"
                                 x-model="shareloc"
                                 required
                                 :aria-invalid="hasFieldError('shareloc') ? 'true' : 'false'"
                                 placeholder="https://www.google.com/maps?q=-6.924,110.203"
                                 class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-sm text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15"
-                                :class="hasFieldError('shareloc') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                :class="hasFieldError('shareloc') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
                             <p x-show="gpsStatus !== ''" x-cloak aria-live="polite" class="mt-1.5 text-xs font-medium" :class="gpsError ? 'text-[#B91C1C]' : 'text-[#15803D]'" x-text="gpsStatus"></p>
-                            <p x-show="hasFieldError('shareloc')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('shareloc')"></p>
+                            <p id="err-shareloc" x-show="hasFieldError('shareloc')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('shareloc')"></p>
                         </div>
 
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -337,7 +348,7 @@ $photoItems = [
                                     id="sales_id"
                                     name="sales_id"
                                     x-model="selectedSalesId"
-                                    class="block min-h-[44px] w-full rounded-md border border-[#D4D4D8] bg-white px-3 py-2.5 text-base text-[#18181B] sm:text-sm">
+                                    class="block min-h-[44px] w-full rounded-md border border-border-control bg-white px-3 py-2.5 text-base text-[#18181B] sm:text-sm">
                                     <option value="">Tanpa sales (langsung / kantor)</option>
                                     @foreach ($salesList as $s)
                                     <option value="{{ $s->id }}">
@@ -357,8 +368,8 @@ $photoItems = [
                                     type="text"
                                     x-model="rekanTeknisi"
                                     placeholder="Opsional (kosongkan jika sendiri)"
-                                    class="block min-h-[44px] w-full rounded-md border border-[#D4D4D8] bg-white px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
-                                <p class="mt-1 text-xs text-[#71717A]">
+                                    class="block min-h-[44px] w-full rounded-md border border-border-control bg-white px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm">
+                                <p class="mt-1 text-xs text-ink-muted">
                                     Di laporan: <span class="font-mono text-[#18181B]" x-text="formattedTechnicianPreview()"></span>
                                 </p>
                             </div>
@@ -369,7 +380,7 @@ $photoItems = [
                 {{-- 02 JARINGAN --}}
                 <section aria-labelledby="sec-jaringan">
                     <div class="mb-4 flex items-center gap-2 border-b border-[#E4E4E7] pb-2">
-                        <span class="font-mono text-xs font-semibold text-[#71717A]">02</span>
+                        <span class="font-mono text-xs font-semibold text-ink-muted">02</span>
                         <h2 id="sec-jaringan" class="text-[15px] font-semibold text-[#18181B]">Jaringan</h2>
                     </div>
 
@@ -382,6 +393,8 @@ $photoItems = [
                                 <select
                                     id="odp_id"
                                     name="odp_id"
+                                    aria-describedby="err-odp_id"
+                                    :aria-invalid="hasFieldError('odp_id') ? 'true' : 'false'"
                                     required
                                     x-ref="odpSelect"
                                     @change="handleOdpChange($event.target.value)"
@@ -397,7 +410,7 @@ $photoItems = [
                                     </option>
                                     @endforeach
                                 </select>
-                                <p x-show="hasFieldError('odp_id')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('odp_id')"></p>
+                                <p id="err-odp_id" x-show="hasFieldError('odp_id')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('odp_id')"></p>
                             </div>
 
                             <div class="grid grid-cols-2 gap-3 sm:col-span-7">
@@ -407,13 +420,14 @@ $photoItems = [
                                     </label>
                                     <div
                                         class="flex min-h-[44px] items-stretch overflow-hidden rounded-md border transition focus-within:border-[#393681] focus-within:ring-2 focus-within:ring-[#393681]/15"
-                                        :class="hasFieldError('odp_detail') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                        :class="hasFieldError('odp_detail') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
                                         <span
                                             class="inline-flex min-w-[40px] shrink-0 items-center justify-center border-r border-[#E4E4E7] bg-[#F2F3F7] px-2 font-mono text-sm font-semibold text-[#393681]"
                                             x-text="currentOdp() ? currentOdp().nama_odp : '-'">-</span>
                                         <input
                                             id="odp_detail"
                                             name="odp_detail"
+                                            aria-describedby="err-odp_detail"
                                             type="text"
                                             x-model="odpDetail"
                                             @input="clearOdpDetailError()"
@@ -425,7 +439,7 @@ $photoItems = [
                                             placeholder="15A, 4, 16C"
                                             class="block w-full border-0 bg-transparent px-3 py-2.5 font-mono text-base uppercase text-[#18181B] focus:outline-none sm:text-sm">
                                     </div>
-                                    <p x-show="hasFieldError('odp_detail')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('odp_detail')"></p>
+                                    <p id="err-odp_detail" x-show="hasFieldError('odp_detail')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('odp_detail')"></p>
                                 </div>
 
                                 <div>
@@ -435,6 +449,7 @@ $photoItems = [
                                     <input
                                         id="port"
                                         name="port"
+                                        aria-describedby="err-port"
                                         type="number"
                                         inputmode="numeric"
                                         min="1"
@@ -444,8 +459,8 @@ $photoItems = [
                                         :aria-invalid="hasFieldError('port') ? 'true' : 'false'"
                                         placeholder="1–32"
                                         class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                        :class="hasFieldError('port') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
-                                    <p x-show="hasFieldError('port')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('port')"></p>
+                                        :class="hasFieldError('port') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
+                                    <p id="err-port" x-show="hasFieldError('port')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('port')"></p>
                                 </div>
                             </div>
                         </div>
@@ -457,11 +472,12 @@ $photoItems = [
                             <select
                                 id="paket_id"
                                 name="paket_id"
+                                aria-describedby="err-paket_id"
                                 x-model="selectedPaketId"
                                 required
                                 :aria-invalid="hasFieldError('paket_id') ? 'true' : 'false'"
                                 class="block min-h-[44px] w-full rounded-md border bg-white px-3 py-2.5 text-base text-[#18181B] sm:text-sm"
-                                :class="hasFieldError('paket_id') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8]'">
+                                :class="hasFieldError('paket_id') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control'">
                                 <option value="">-- Pilih Paket --</option>
                                 @foreach ($pakets as $paket)
                                 <option value="{{ $paket->id }}">
@@ -469,13 +485,13 @@ $photoItems = [
                                 </option>
                                 @endforeach
                             </select>
-                            <p x-show="hasFieldError('paket_id')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('paket_id')"></p>
+                            <p id="err-paket_id" x-show="hasFieldError('paket_id')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('paket_id')"></p>
                         </div>
 
                         <template x-if="currentOdp()">
                             <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E4E4E7] bg-[#F2F3F7] px-3 py-2.5 text-xs" aria-live="polite">
                                 <div>
-                                    <span class="text-[#71717A]">ODP lengkap:</span>
+                                    <span class="text-ink-muted">ODP lengkap:</span>
                                     <span class="ml-1 font-mono text-[13px] font-semibold text-[#18181B]" x-text="formattedOdpLabel()"></span>
                                     <span x-show="port" x-cloak class="font-mono text-[#52525B]" x-text="' · Port ' + port"></span>
                                 </div>
@@ -497,7 +513,7 @@ $photoItems = [
                 {{-- 03 PERANGKAT --}}
                 <section aria-labelledby="sec-perangkat">
                     <div class="mb-4 flex items-center gap-2 border-b border-[#E4E4E7] pb-2">
-                        <span class="font-mono text-xs font-semibold text-[#71717A]">03</span>
+                        <span class="font-mono text-xs font-semibold text-ink-muted">03</span>
                         <h2 id="sec-perangkat" class="text-[15px] font-semibold text-[#18181B]">Perangkat</h2>
                     </div>
 
@@ -516,7 +532,7 @@ $photoItems = [
                                         type="button"
                                         @click="openOntScanner()"
                                         :disabled="scanningOnt"
-                                        class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
+                                        class="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 rounded-md border border-[#D6DAF0] bg-[#EEF0FA] px-2.5 text-xs font-semibold text-[#393681] transition hover:bg-[#E2E5F6] disabled:opacity-60">
                                         <x-gn-icon name="scan" class="h-3.5 w-3.5" />
                                         <span x-text="scanningOnt ? 'Memindai...' : ontScanButtonLabel()">Scan Barcode</span>
                                     </button>
@@ -525,6 +541,7 @@ $photoItems = [
                             <input
                                 id="mac_address"
                                 name="mac_address"
+                                aria-describedby="err-mac_address-format err-mac_address"
                                 type="text"
                                 x-model="macInput"
                                 @input="formatDeviceIdentifierInput()"
@@ -536,7 +553,7 @@ $photoItems = [
                                 :placeholder="deviceIdentifierPlaceholder()"
                                 placeholder="Pilih ODP dulu (MAC untuk non-upgrade, SN untuk upgrade)"
                                 class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base uppercase text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                :class="(macError !== '' || hasFieldError('mac_address')) ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                :class="(macError !== '' || hasFieldError('mac_address')) ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
                             <p
                                 x-show="ontScanStatus !== ''"
                                 x-cloak
@@ -544,8 +561,8 @@ $photoItems = [
                                 class="mt-1.5 text-xs font-medium"
                                 :class="ontScanTone === 'success' ? 'text-[#15803D]' : (ontScanTone === 'warning' ? 'text-[#A16207]' : 'text-[#393681]')"
                                 x-text="ontScanStatus"></p>
-                            <p x-show="macError !== ''" x-cloak aria-live="polite" class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="macError"></p>
-                            <p x-show="macError === '' && hasFieldError('mac_address')" x-cloak aria-live="polite" class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('mac_address')"></p>
+                            <p id="err-mac_address-format" x-show="macError !== ''" x-cloak aria-live="polite" class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="macError"></p>
+                            <p id="err-mac_address" x-show="macError === '' && hasFieldError('mac_address')" x-cloak aria-live="polite" class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('mac_address')"></p>
                         </div>
 
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -556,13 +573,15 @@ $photoItems = [
                                 <input
                                     id="brand_router"
                                     name="brand_router"
+                                    aria-describedby="err-brand_router"
+                                    :aria-invalid="hasFieldError('brand_router') ? 'true' : 'false'"
                                     type="text"
                                     x-model="brandRouter"
                                     required
                                     list="brand_router_presets"
                                     placeholder="ZTE F609 / Huawei"
                                     class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                    :class="hasFieldError('brand_router') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
+                                    :class="hasFieldError('brand_router') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
                                 <datalist id="brand_router_presets">
                                     <option value="ZTE F609"></option>
                                     <option value="ZTE F670L"></option>
@@ -571,7 +590,7 @@ $photoItems = [
                                     <option value="FiberHome HG6145D2"></option>
                                     <option value="Nokia G-2425G-A"></option>
                                 </datalist>
-                                <p x-show="hasFieldError('brand_router')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('brand_router')"></p>
+                                <p id="err-brand_router" x-show="hasFieldError('brand_router')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('brand_router')"></p>
                             </div>
 
                             <div>
@@ -582,6 +601,8 @@ $photoItems = [
                                     <input
                                         id="jarak_kabel"
                                         name="jarak_kabel"
+                                        aria-describedby="err-jarak_kabel"
+                                        :aria-invalid="hasFieldError('jarak_kabel') ? 'true' : 'false'"
                                         type="text"
                                         inputmode="numeric"
                                         x-model="jarakKabel"
@@ -589,10 +610,10 @@ $photoItems = [
                                         required
                                         placeholder="120m"
                                         class="block min-h-[44px] w-full rounded-md border py-2.5 pl-3 pr-14 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                        :class="hasFieldError('jarak_kabel') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
-                                    <span class="pointer-events-none absolute right-3 font-mono text-xs text-[#71717A]">meter</span>
+                                        :class="hasFieldError('jarak_kabel') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
+                                    <span class="pointer-events-none absolute right-3 font-mono text-xs text-ink-muted">meter</span>
                                 </div>
-                                <p x-show="hasFieldError('jarak_kabel')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('jarak_kabel')"></p>
+                                <p id="err-jarak_kabel" x-show="hasFieldError('jarak_kabel')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('jarak_kabel')"></p>
                             </div>
                         </div>
 
@@ -610,6 +631,8 @@ $photoItems = [
                                     <input
                                         id="signal_odp"
                                         name="signal_odp"
+                                        aria-describedby="err-signal_odp hint-redaman"
+                                        :aria-invalid="hasFieldError('signal_odp') ? 'true' : 'false'"
                                         type="text"
                                         inputmode="decimal"
                                         x-model="signalOdp"
@@ -617,8 +640,8 @@ $photoItems = [
                                         required
                                         placeholder="-18.4 dBm"
                                         class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                        :class="hasFieldError('signal_odp') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
-                                    <p x-show="hasFieldError('signal_odp')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('signal_odp')"></p>
+                                        :class="hasFieldError('signal_odp') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
+                                    <p id="err-signal_odp" x-show="hasFieldError('signal_odp')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('signal_odp')"></p>
                                 </div>
 
                                 <div>
@@ -633,6 +656,8 @@ $photoItems = [
                                     <input
                                         id="signal_ont"
                                         name="signal_ont"
+                                        aria-describedby="err-signal_ont hint-redaman"
+                                        :aria-invalid="hasFieldError('signal_ont') ? 'true' : 'false'"
                                         type="text"
                                         inputmode="decimal"
                                         x-model="signalOnt"
@@ -640,11 +665,11 @@ $photoItems = [
                                         required
                                         placeholder="-20.1 dBm"
                                         class="block min-h-[44px] w-full rounded-md border px-3 py-2.5 font-mono text-base text-[#18181B] transition focus:border-[#393681] focus:outline-none focus:ring-2 focus:ring-[#393681]/15 sm:text-sm"
-                                        :class="hasFieldError('signal_ont') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#D4D4D8] bg-white'">
-                                    <p x-show="hasFieldError('signal_ont')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('signal_ont')"></p>
+                                        :class="hasFieldError('signal_ont') ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-border-control bg-white'">
+                                    <p id="err-signal_ont" x-show="hasFieldError('signal_ont')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('signal_ont')"></p>
                                 </div>
                             </div>
-                            <p class="mt-1.5 text-xs text-[#71717A]">Satuan dBm. Rentang normal -15 sampai -25 dBm.</p>
+                            <p id="hint-redaman" class="mt-1.5 text-xs text-ink-muted">Satuan dBm. Sinyal bagus -8 sampai -22,9 dBm, batas wajar sampai -24,9 dBm.</p>
                         </div>
                     </div>
                 </section>
@@ -653,7 +678,7 @@ $photoItems = [
                 <section aria-labelledby="sec-dokumentasi">
                     <div class="mb-2.5 flex items-center justify-between gap-2 border-b border-[#E4E4E7] pb-2">
                         <div class="flex items-center gap-2">
-                            <span class="font-mono text-xs font-semibold text-[#71717A]">04</span>
+                            <span class="font-mono text-xs font-semibold text-ink-muted">04</span>
                             <h2 id="sec-dokumentasi" class="text-[15px] font-semibold text-[#18181B]">Dokumentasi</h2>
                         </div>
                         <span
@@ -669,7 +694,7 @@ $photoItems = [
                             :style="`width: ${(uploadedPhotosCount() / 5) * 100}%`"></div>
                     </div>
 
-                    <p class="mb-3 text-xs text-[#71717A]">
+                    <p class="mb-3 text-xs text-ink-muted">
                         Foto dikompresi otomatis di perangkat Anda agar hemat kuota saat di lapangan.
                     </p>
 
@@ -681,7 +706,7 @@ $photoItems = [
                             {{-- Thumbnail Preview Slot --}}
                             <div
                                 class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border"
-                                :class="photoPreviews['{{ $item['field'] }}'] ? 'border-[#CBD5E1] bg-[#F1F5F9]' : 'border-[#E4E4E7] bg-[#F7F8FA] text-[#71717A]'">
+                                :class="photoPreviews['{{ $item['field'] }}'] ? 'border-[#CBD5E1] bg-[#F1F5F9]' : 'border-[#E4E4E7] bg-[#F7F8FA] text-ink-muted'">
                                 <template x-if="photoPreviews['{{ $item['field'] }}']">
                                     <img
                                         :src="photoPreviews['{{ $item['field'] }}']"
@@ -709,19 +734,19 @@ $photoItems = [
                                     x-cloak
                                     class="mt-0.5 flex flex-wrap items-center gap-1 text-xs font-medium text-[#15803D]">
                                     <x-gn-icon name="check" class="h-3.5 w-3.5" />
-                                    <span x-text="'Tersedia · ' + (photoMeta['{{ $item['field'] }}'] || 'Siap') + '{{ $item['private'] ? ' · Privat' : '' }}'"></span>
+                                    <span x-text="'Tersedia · ' + (photoMeta['{{ $item['field'] }}'] || 'Siap')"></span>
                                 </div>
 
                                 <div
                                     x-show="!photoPreviews['{{ $item['field'] }}']"
-                                    class="mt-0.5 flex items-center gap-1 text-xs text-[#71717A]">
-                                    @if ($item['private'])
+                                    class="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
+                                    @if ($item['sensitive'])
                                     <x-gn-icon name="lock" class="h-3 w-3 shrink-0 text-[#52525B]" />
                                     @endif
                                     @if ($item['field'] === 'foto_mac_ont')
                                     <span class="truncate" x-text="photo1Hint()">{{ $item['hint'] }}</span>
                                     @else
-                                    <span class="truncate">{{ $item['hint'] }}</span>
+                                    <span @class(['truncate' => ! $item['sensitive']])>{{ $item['hint'] }}</span>
                                     @endif
                                 </div>
 
@@ -735,7 +760,7 @@ $photoItems = [
                                     x-text="ktpNameLocked && namaPelanggan ? ('Nama terbaca: ' + namaPelanggan) : ktpScanStatus"></p>
                                 @endif
 
-                                <p x-show="hasFieldError('{{ $item['field'] }}')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('{{ $item['field'] }}')"></p>
+                                <p id="err-{{ $item['field'] }}" x-show="hasFieldError('{{ $item['field'] }}')" x-cloak class="mt-1 text-xs font-medium text-[#B91C1C]" x-text="firstFieldError('{{ $item['field'] }}')"></p>
                             </div>
 
                             {{-- Native Accessible File Trigger --}}
@@ -746,13 +771,16 @@ $photoItems = [
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
                                     required
+                                    aria-describedby="err-{{ $item['field'] }}"
+                                    :aria-invalid="hasFieldError('{{ $item['field'] }}') ? 'true' : 'false'"
                                     @change="handlePhotoSelect($event, '{{ $item['field'] }}')"
                                     class="peer sr-only">
                                 <label
                                     for="{{ $item['field'] }}"
-                                    class="inline-flex min-h-[40px] min-w-[68px] cursor-pointer items-center justify-center rounded-md border px-3 text-[13px] transition peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#393681]"
+                                    class="inline-flex min-h-[44px] sm:min-h-[40px] min-w-[68px] cursor-pointer items-center justify-center rounded-md border px-3 text-[13px] transition peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#393681]"
                                     :class="photoPreviews['{{ $item['field'] }}'] ? 'border-[#D4D4D8] bg-white font-medium text-[#18181B] hover:bg-[#F4F4F5]' : 'border-[#D6DAF0] bg-[#EEF0FA] font-semibold text-[#393681] hover:bg-[#E2E5F6]'">
                                     <span x-text="photoPreviews['{{ $item['field'] }}'] ? 'Ganti' : 'Ambil'">Ambil</span>
+                                    <span class="sr-only">&nbsp;foto {{ $item['title'] }}</span>
                                 </label>
                             </div>
                         </div>
@@ -802,7 +830,7 @@ $photoItems = [
                     <div class="flex items-center justify-between gap-2 border-b border-[#E4E4E7] pb-3">
                         <div>
                             <h2 class="text-sm font-semibold text-[#18181B]">Pratinjau laporan Telegram</h2>
-                            <div class="mt-0.5 text-xs text-[#71717A]">
+                            <div class="mt-0.5 text-xs text-ink-muted">
                                 Tujuan:
                                 <span class="font-mono text-[#52525B]">{{ $targetGroup?->nama_grup ?? 'ALL TEAM PSB' }}</span>
                             </div>
@@ -810,7 +838,7 @@ $photoItems = [
                         <button
                             type="button"
                             @click="copyPreviewToClipboard()"
-                            class="inline-flex min-h-[32px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                            class="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-2.5 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
                             <x-gn-icon name="copy" class="h-3.5 w-3.5 text-[#52525B]" />
                             <span x-text="copiedPreview ? 'Tersalin' : 'Salin'">Salin</span>
                         </button>
@@ -824,7 +852,7 @@ $photoItems = [
                         <span>Dokumentasi siap</span>
                         <span class="font-mono font-semibold tabular-nums text-[#18181B]" x-text="uploadedPhotosCount() + '/5 foto'">0/5 foto</span>
                     </div>
-                    <p class="mt-2 text-xs leading-relaxed text-[#71717A]">
+                    <p class="mt-2 text-xs leading-relaxed text-ink-muted">
                         Baris <code class="font-mono text-[#18181B]">POE/IP</code> diisi otomatis setelah provisioning MikroTik, lalu dikirim bersama 5 foto ke Telegram tim.
                     </p>
                 </div>
@@ -839,13 +867,13 @@ $photoItems = [
                 <x-gn-icon name="camera" class="h-4 w-4 text-[#52525B]" />
                 <div class="min-w-0 truncate tabular-nums">
                     <span class="font-medium text-[#18181B]" x-text="uploadedPhotosCount() + '/5 foto'">0/5 foto</span>
-                    <span class="text-[#71717A]" x-text="currentOdp() ? (' · ' + (currentOdp().status_upgrade === 'upgrade' ? 'PPPoE' : 'IP Static')) : ''"></span>
+                    <span class="text-ink-muted" x-text="currentOdp() ? (' · ' + (currentOdp().status_upgrade === 'upgrade' ? 'PPPoE' : 'IP Static')) : ''"></span>
                 </div>
             </div>
             <button
                 type="button"
                 @click="showMobilePreview = true"
-                class="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3.5 text-[13px] font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3.5 text-[13px] font-medium text-[#18181B] transition hover:bg-[#F4F4F5]">
                 <span>Pratinjau</span>
                 <x-gn-icon name="arrow-right" class="h-3.5 w-3.5" />
             </button>
@@ -880,7 +908,7 @@ $photoItems = [
                     type="button"
                     @click="closeOntScanner()"
                     aria-label="Tutup scanner"
-                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                    class="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5] hover:text-[#18181B]">
                     <x-gn-icon name="x" class="h-[18px] w-[18px]" />
                 </button>
             </div>
@@ -941,7 +969,7 @@ $photoItems = [
                         x-cloak
                         type="button"
                         @click="toggleOntScannerTorch()"
-                        class="inline-flex min-h-[42px] items-center rounded-md border px-3 text-xs font-medium transition"
+                        class="inline-flex min-h-[44px] sm:min-h-[42px] items-center rounded-md border px-3 text-xs font-medium transition"
                         :class="ontScannerTorchOn ? 'border-[#FDE68A] bg-[#FEFCE8] text-[#A16207]' : 'border-[#D4D4D8] bg-white text-[#18181B] hover:bg-[#F4F4F5]'">
                         <span x-text="ontScannerTorchOn ? 'Senter: ON' : 'Senter: OFF'">Senter: OFF</span>
                     </button>
@@ -950,7 +978,7 @@ $photoItems = [
                         type="button"
                         @click="$refs.ontPhotoScanInput.click()"
                         :disabled="scanningOnt"
-                        class="inline-flex min-h-[42px] items-center gap-1.5 rounded-md bg-[#393681] px-3.5 text-xs font-medium text-white transition hover:bg-[#2D296B] disabled:opacity-60">
+                        class="inline-flex min-h-[44px] sm:min-h-[42px] items-center gap-1.5 rounded-md bg-[#393681] px-3.5 text-xs font-medium text-white transition hover:bg-[#2D296B] disabled:opacity-60">
                         <span x-text="scanningOnt ? 'Memindai Foto...' : 'Scan dari Foto'">Scan dari Foto</span>
                     </button>
                 </div>
@@ -958,7 +986,7 @@ $photoItems = [
                 <button
                     type="button"
                     @click="closeOntScanner()"
-                    class="inline-flex min-h-[42px] items-center rounded-md border border-[#D4D4D8] bg-white px-3.5 text-xs font-medium text-[#18181B] hover:bg-[#F4F4F5]">
+                    class="inline-flex min-h-[44px] sm:min-h-[42px] items-center rounded-md border border-[#D4D4D8] bg-white px-3.5 text-xs font-medium text-[#18181B] hover:bg-[#F4F4F5]">
                     Batal
                 </button>
             </div>
@@ -981,7 +1009,7 @@ $photoItems = [
             <div class="flex items-center justify-between gap-2 border-b border-[#E4E4E7] px-4 pb-3 pt-1.5">
                 <div>
                     <h3 id="mobile-preview-title" class="text-[15px] font-semibold text-[#18181B]">Pratinjau laporan Telegram</h3>
-                    <div class="mt-0.5 text-xs text-[#71717A]">
+                    <div class="mt-0.5 text-xs text-ink-muted">
                         Tujuan: <span class="font-mono text-[#52525B]">{{ $targetGroup?->nama_grup ?? 'ALL TEAM PSB' }}</span>
                     </div>
                 </div>
@@ -989,7 +1017,7 @@ $photoItems = [
                     type="button"
                     @click="showMobilePreview = false"
                     aria-label="Tutup pratinjau"
-                    class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5]">
+                    class="inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-md text-[#52525B] hover:bg-[#F4F4F5]">
                     <x-gn-icon name="x" class="h-[18px] w-[18px]" />
                 </button>
             </div>
@@ -1002,14 +1030,14 @@ $photoItems = [
                 <button
                     type="button"
                     @click="copyPreviewToClipboard()"
-                    class="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-[13px] font-medium text-[#18181B] hover:bg-[#F4F4F5]">
+                    class="inline-flex min-h-[44px] sm:min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-md border border-[#D4D4D8] bg-white px-3 text-[13px] font-medium text-[#18181B] hover:bg-[#F4F4F5]">
                     <x-gn-icon name="copy" class="h-4 w-4 text-[#52525B]" />
                     <span x-text="copiedPreview ? 'Tersalin' : 'Salin teks'">Salin teks</span>
                 </button>
                 <button
                     type="button"
                     @click="showMobilePreview = false"
-                    class="inline-flex min-h-[42px] items-center justify-center rounded-md bg-[#393681] px-5 text-[13px] font-medium text-white hover:bg-[#2D296B]">
+                    class="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center rounded-md bg-[#393681] px-5 text-[13px] font-medium text-white hover:bg-[#2D296B]">
                     Tutup
                 </button>
             </div>
@@ -1052,7 +1080,7 @@ $photoItems = [
                 <button
                     type="button"
                     @click="copyResultToClipboard()"
-                    class="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-[#393681] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-[#2D296B]">
+                    class="mt-3 flex min-h-[44px] sm:min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-[#393681] px-4 py-2 text-[13px] font-medium text-white transition hover:bg-[#2D296B]">
                     <x-gn-icon name="copy" class="h-4 w-4" />
                     <span x-text="copied ? 'Tersalin ke clipboard' : 'Salin POE / IP'">Salin POE / IP</span>
                 </button>
@@ -1080,23 +1108,23 @@ $photoItems = [
 
             <dl class="mt-4 divide-y divide-[#E4E4E7] text-xs">
                 <div class="flex justify-between gap-3 py-2">
-                    <dt class="text-[#71717A]">Pelanggan</dt>
+                    <dt class="text-ink-muted">Pelanggan</dt>
                     <dd class="font-medium text-[#18181B]">{{ $psbResult['nama_pelanggan'] }}</dd>
                 </div>
                 <div class="flex justify-between gap-3 py-2">
-                    <dt class="text-[#71717A]">ODP / Port</dt>
+                    <dt class="text-ink-muted">ODP / Port</dt>
                     <dd class="font-mono font-medium text-[#18181B]">{{ $psbResult['odp_nama'] }} / Port {{ $psbResult['port'] }}</dd>
                 </div>
                 <div class="flex justify-between gap-3 py-2">
-                    <dt class="text-[#71717A]">Paket / Sales</dt>
+                    <dt class="text-ink-muted">Paket / Sales</dt>
                     <dd class="font-medium text-[#18181B]">{{ $psbResult['paket_nama'] }} / {{ $psbResult['sales_kode'] }}</dd>
                 </div>
                 <div class="flex justify-between gap-3 py-2">
-                    <dt class="text-[#71717A]">{{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'SN ONT' : 'MAC Address' }}</dt>
+                    <dt class="text-ink-muted">{{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'SN ONT' : 'MAC Address' }}</dt>
                     <dd class="font-mono font-medium text-[#18181B]">{{ $psbResult['mac_address'] }}</dd>
                 </div>
                 <div class="flex justify-between gap-3 py-2">
-                    <dt class="text-[#71717A]">Teknisi</dt>
+                    <dt class="text-ink-muted">Teknisi</dt>
                     <dd class="font-medium text-[#18181B]">{{ $psbResult['nama_teknisi'] }}</dd>
                 </div>
             </dl>

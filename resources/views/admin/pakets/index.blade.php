@@ -67,7 +67,7 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar paket internet</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">{{ $pakets->count() }} paket</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ $pakets->count() }} paket</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -126,7 +126,7 @@
                             <tr class="gn-empty-row">
                                 <td colspan="5" class="px-6 py-12 text-center">
                                     <div class="text-sm font-medium text-[#18181B]">Belum ada paket internet terdaftar</div>
-                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                    <p class="mt-1 text-[13px] text-ink-muted">
                                         Tambahkan paket melalui formulir di samping.
                                     </p>
                                 </td>
@@ -156,7 +156,7 @@
                         type="button"
                         @click="editingPaket = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>

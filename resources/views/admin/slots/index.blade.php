@@ -65,7 +65,7 @@
                                     <h2 class="truncate text-sm font-semibold text-[#18181B]">{{ $router->nama_router }}</h2>
                                     <x-gn-status :status="$statusKey" :label="$statusLabel" class="text-xs" />
                                 </div>
-                                <p class="mt-0.5 truncate font-mono text-xs text-[#71717A]">
+                                <p class="mt-0.5 truncate font-mono text-xs text-ink-muted">
                                     {{ $router->ip_host }}:{{ $router->api_port }} ({{ $router->lan_interface ?? '-' }})
                                 </p>
                             </div>
@@ -85,7 +85,7 @@
                             @if ($router->sales->isNotEmpty())
                                 <span class="font-mono font-medium text-[#18181B]">{{ $router->sales->pluck('kode_sales_ip')->join(', ') }}</span>
                             @else
-                                <span class="text-[#71717A]">Belum dipetakan</span>
+                                <span class="text-ink-muted">Belum dipetakan</span>
                             @endif
                         </div>
                     </div>
@@ -103,14 +103,14 @@
 
                         <div class="mt-2.5 flex items-center justify-between border-t border-[#F4F4F5] pt-2.5 text-xs tabular-nums">
                             <div>
-                                <span class="text-[#71717A]">Tersedia:</span>
+                                <span class="text-ink-muted">Tersedia:</span>
                                 <span class="ml-1 font-mono font-semibold {{ $availTextClass }}">{{ $avail }}</span>
                             </div>
                             <div>
-                                <span class="text-[#71717A]">Terpakai:</span>
+                                <span class="text-ink-muted">Terpakai:</span>
                                 <span class="ml-1 font-mono font-semibold text-[#18181B]">{{ $used }}</span>
                             </div>
-                            <span class="font-mono text-[#71717A]">{{ $usedPercent }}%</span>
+                            <span class="font-mono text-ink-muted">{{ $usedPercent }}%</span>
                         </div>
                     </div>
                 </section>
@@ -152,7 +152,7 @@
                 <div class="lg:col-span-4">
                     <label for="q" class="gn-label">Cari IP / Simple Queue</label>
                     <div class="relative mt-1">
-                        <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#71717A]">
+                        <span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted">
                             <x-gn-icon name="search" class="h-[15px] w-[15px]" />
                         </span>
                         <input
@@ -178,7 +178,7 @@
         <section class="gn-panel overflow-hidden">
             <div class="gn-panel-head">
                 <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar slot IP</h2>
-                <span class="text-xs tabular-nums text-[#71717A]">
+                <span class="text-xs tabular-nums text-ink-muted">
                     @if ($slots->total() > 0)
                         Menampilkan {{ $slots->firstItem() }}–{{ $slots->lastItem() }} dari {{ $slots->total() }} slot
                     @else
@@ -219,18 +219,18 @@
                                 <td data-label="Router distribusi" class="whitespace-nowrap font-medium text-[#18181B]">
                                     {{ $slot->router?->nama_router }}
                                 </td>
-                                <td data-label="Queue .id" class="whitespace-nowrap font-mono text-xs text-[#71717A]">
+                                <td data-label="Queue .id" class="whitespace-nowrap font-mono text-xs text-ink-muted">
                                     {{ $slot->queue_mk_id }}
                                 </td>
                                 <td data-label="Order PSB terkait" class="text-xs text-[#52525B]">
                                     @if ($slot->psbOrder)
                                         <span class="font-medium text-[#18181B]">{{ $slot->psbOrder->nama_pelanggan }}</span>
-                                        <span class="font-mono text-[#71717A]">(#{{ $slot->psbOrder->id }})</span>
+                                        <span class="font-mono text-ink-muted">(#{{ $slot->psbOrder->id }})</span>
                                     @else
-                                        <span class="text-[#71717A]">Belum terpakai</span>
+                                        <span class="text-ink-muted">Belum terpakai</span>
                                     @endif
                                 </td>
-                                <td data-label="Sinkronisasi terakhir" class="whitespace-nowrap font-mono text-xs tabular-nums text-[#71717A]">
+                                <td data-label="Sinkronisasi terakhir" class="whitespace-nowrap font-mono text-xs tabular-nums text-ink-muted">
                                     {{ $slot->updated_at?->format('d/m/Y H:i') }}
                                 </td>
                             </tr>
@@ -238,7 +238,7 @@
                             <tr class="gn-empty-row">
                                 <td colspan="7" class="px-6 py-12 text-center">
                                     <div class="text-sm font-medium text-[#18181B]">Belum ada slot IP yang cocok</div>
-                                    <p class="mt-1 text-[13px] text-[#71717A]">
+                                    <p class="mt-1 text-[13px] text-ink-muted">
                                         Ubah saringan atau tekan tombol Sync semua router di kanan atas untuk menarik daftar antrean dari MikroTik.
                                     </p>
                                 </td>

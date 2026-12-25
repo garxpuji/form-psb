@@ -6,6 +6,24 @@ const nativeSelectValueDescriptor = Object.getOwnPropertyDescriptor(
 );
 
 /**
+ * TomSelect hides the native <select>, so mirror its error state onto the input that
+ * actually receives focus. Without this, screen readers never announce the error.
+ */
+export function mirrorSelectErrorState(select, tomSelect) {
+    const input = tomSelect.control_input;
+    const describedBy = select.getAttribute('aria-describedby');
+    if (describedBy) {
+        input.setAttribute('aria-describedby', describedBy);
+    }
+
+    const syncInvalid = () => {
+        input.setAttribute('aria-invalid', select.getAttribute('aria-invalid') === 'true' ? 'true' : 'false');
+    };
+    syncInvalid();
+    new MutationObserver(syncInvalid).observe(select, { attributes: true, attributeFilter: ['aria-invalid'] });
+}
+
+/**
  * Enhance a native <select> element with TomSelect live search while keeping
  * two-way reactivity with Alpine.js x-model (including edit modals).
  */
@@ -48,6 +66,8 @@ export function enhanceSelectWithLiveSearch(select) {
             }
         },
     });
+
+    mirrorSelectErrorState(select, ts);
 
     // Bridge programmatic select.value updates (e.g. Alpine x-model in Edit modals) into TomSelect.
     if (nativeSelectValueDescriptor?.get && nativeSelectValueDescriptor?.set) {

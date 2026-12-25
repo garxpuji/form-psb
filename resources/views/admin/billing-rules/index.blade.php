@@ -36,7 +36,7 @@
                     type="button"
                     @click="showImport = false"
                     aria-label="Tutup panel impor"
-                    class="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#E4E4E7]/60 hover:text-[#18181B]">
+                    class="inline-flex h-11 w-11 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#E4E4E7]/60 hover:text-[#18181B]">
                     <x-gn-icon name="x" class="h-4 w-4" />
                 </button>
             </div>
@@ -66,7 +66,7 @@
             <div class="gn-panel-head">
                 <div>
                     <h2 class="text-[13px] font-semibold text-[#18181B]">Simulator routing billing</h2>
-                    <p class="mt-0.5 text-xs text-[#71717A]">
+                    <p class="mt-0.5 text-xs text-ink-muted">
                         Uji kombinasi Sales, Router, Status ODP, dan nama/kode ODP untuk memastikan tenant tujuan tepat sebelum live.
                     </p>
                 </div>
@@ -254,7 +254,7 @@
                                 name="is_active"
                                 value="1"
                                 checked
-                                class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                                class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                             <span>Rule aktif</span>
                         </label>
                     </div>
@@ -291,7 +291,7 @@
                 <section class="gn-panel overflow-hidden">
                     <div class="gn-panel-head">
                         <h2 class="text-[13px] font-semibold text-[#18181B]">Daftar rule routing</h2>
-                        <span class="text-xs tabular-nums text-[#71717A]">
+                        <span class="text-xs tabular-nums text-ink-muted">
                             @if ($rules->total() > 0)
                                 Menampilkan {{ $rules->firstItem() }}–{{ $rules->lastItem() }} dari {{ $rules->total() }} rule
                             @else
@@ -325,13 +325,13 @@
                                             <div class="font-medium text-[#18181B]">{{ $rule->tenant?->name ?? '-' }}</div>
                                             <div class="mt-0.5 break-all font-mono text-xs font-medium text-[#393681]">{{ $rule->tenant?->code ?? '-' }}</div>
                                             @if ($rule->notes)
-                                                <div class="mt-0.5 break-words text-xs text-[#71717A]">{{ $rule->notes }}</div>
+                                                <div class="mt-0.5 break-words text-xs text-ink-muted">{{ $rule->notes }}</div>
                                             @endif
                                         </td>
 
                                         <td data-label="Sales & router" class="text-xs">
                                             <div class="flex flex-wrap items-center gap-1.5">
-                                                <span class="text-[#71717A]">Sales:</span>
+                                                <span class="text-ink-muted">Sales:</span>
                                                 @if ($rule->match_tanpa_sales)
                                                     <span class="gn-chip gn-chip-warning font-mono text-[11px]">TANPA SALES</span>
                                                 @elseif ($rule->sales)
@@ -342,7 +342,7 @@
                                                 @endif
                                             </div>
                                             <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                                                <span class="text-[#71717A]">Router:</span>
+                                                <span class="text-ink-muted">Router:</span>
                                                 @if ($rule->router)
                                                     <span class="font-mono font-medium text-[#18181B]">{{ $rule->router->nama_router }}</span>
                                                 @else
@@ -400,7 +400,7 @@
                                     <tr class="gn-empty-row">
                                         <td colspan="5" class="px-6 py-12 text-center">
                                             <div class="text-sm font-medium text-[#18181B]">Belum ada rule routing billing</div>
-                                            <p class="mt-1 text-[13px] text-[#71717A]">
+                                            <p class="mt-1 text-[13px] text-ink-muted">
                                                 Tambahkan rule lewat formulir di samping atau gunakan Import CSV rule.
                                             </p>
                                         </td>
@@ -438,7 +438,7 @@
                         type="button"
                         @click="editingRule = null"
                         aria-label="Tutup dialog"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
+                        class="inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-[#F4F4F5] hover:text-[#18181B]">
                         <x-gn-icon name="x" class="h-4 w-4" />
                     </button>
                 </div>
@@ -546,7 +546,7 @@
                                     name="is_active"
                                     value="1"
                                     x-model="editingRule.is_active"
-                                    class="h-4 w-4 shrink-0 rounded border-[#D4D4D8] text-[#393681] focus:ring-[#393681]">
+                                    class="h-4 w-4 shrink-0 rounded border-border-control text-[#393681] focus:ring-[#393681]">
                                 <span>Rule aktif</span>
                             </label>
                         </div>

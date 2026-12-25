@@ -74,17 +74,17 @@
     <div class="flex min-h-screen flex-col lg:flex-row">
         {{-- Mobile Topbar (separate from desktop sidebar collapse state) --}}
         <header class="noc-dark-surface sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-[#2F313B] bg-[#202127] px-3.5 py-2.5 text-[#FAFAFA] lg:hidden">
-            <div class="flex min-w-0 items-center gap-2.5">
+            <div class="flex min-h-[44px] min-w-0 items-center gap-2.5">
                 <button
                     type="button"
                     @click="mobileMenuOpen = true"
                     :aria-expanded="mobileMenuOpen ? 'true' : 'false'"
                     aria-controls="mobile-noc-nav"
                     aria-label="Buka menu navigasi NOC"
-                    class="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-md border border-[#3A3D49] bg-transparent text-[#FAFAFA] transition hover:bg-[#2A2C35]">
+                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#3A3D49] bg-transparent text-[#FAFAFA] transition hover:bg-[#2A2C35]">
                     <x-gn-icon name="menu" class="h-[18px] w-[18px]" />
                 </button>
-                <a href="{{ route('admin.dashboard') }}" class="flex min-w-0 items-center gap-2.5">
+                <a href="{{ route('admin.dashboard') }}" class="flex min-h-[44px] min-w-0 items-center gap-2.5">
                     <span class="gn-mark-tile" aria-hidden="true">
                         <span class="gn-mark">
                             <img src="{{ asset('images/gayuhnet-logo.png') }}" alt="" width="480" height="420">
@@ -96,7 +96,7 @@
 
             <a
                 href="{{ route('psb.create') }}"
-                class="inline-flex min-h-[36px] shrink-0 items-center rounded-md border border-[#3A3D49] bg-[#2A2C35] px-3 text-xs font-medium text-[#FAFAFA] transition hover:bg-[#343744]">
+                class="inline-flex min-h-[44px] shrink-0 items-center rounded-md border border-[#3A3D49] bg-[#2A2C35] px-3 text-xs font-medium text-[#FAFAFA] transition hover:bg-[#343744]">
                 Form PSB
             </a>
         </header>
@@ -115,7 +115,7 @@
             <div class="flex h-full w-[264px] max-w-[85vw] flex-col justify-between border-r border-[#2F313B] bg-[#202127] text-[#E4E4E7] shadow-2xl">
                 <div class="flex min-h-0 flex-1 flex-col">
                     <div class="flex items-center justify-between gap-2 border-b border-[#2F313B] px-3.5 py-3.5">
-                        <a href="{{ route('admin.dashboard') }}" class="flex min-w-0 items-center gap-2.5">
+                        <a href="{{ route('admin.dashboard') }}" class="flex min-h-[44px] min-w-0 items-center gap-2.5">
                             <span class="gn-mark-tile" aria-hidden="true">
                                 <span class="gn-mark">
                                     <img src="{{ asset('images/gayuhnet-logo.png') }}" alt="" width="480" height="420">
@@ -133,7 +133,7 @@
                             type="button"
                             @click="mobileMenuOpen = false"
                             aria-label="Tutup menu navigasi"
-                            class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#A1A1AA] hover:bg-[#2A2C35] hover:text-white">
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-md text-[#A1A1AA] hover:bg-[#2A2C35] hover:text-white">
                             <x-gn-icon name="x" class="h-[18px] w-[18px]" />
                         </button>
                     </div>
@@ -148,7 +148,7 @@
                                     <a
                                         href="{{ route($item['route']) }}"
                                         @if ($item['active']) aria-current="page" @endif
-                                        class="noc-nav-item relative flex min-h-[38px] items-center gap-2.5 rounded-md px-2.5 text-[13px] transition {{ $item['active'] ? 'is-active bg-[#393681]/35 font-medium text-white ring-1 ring-inset ring-[#6366F1]/35' : 'text-[#C7C9D1] hover:bg-[#2A2C35] hover:text-white' }}">
+                                        class="noc-nav-item relative flex min-h-[44px] items-center gap-2.5 rounded-md px-2.5 text-[13px] transition {{ $item['active'] ? 'is-active bg-[#393681]/35 font-medium text-white ring-1 ring-inset ring-[#6366F1]/35' : 'text-[#C7C9D1] hover:bg-[#2A2C35] hover:text-white' }}">
                                         <x-gn-icon :name="$item['icon']" class="h-[15px] w-[15px] shrink-0 {{ $item['active'] ? 'text-[#F28B12]' : '' }}" />
                                         <span class="truncate">{{ $item['label'] }}</span>
                                         @if ($item['badge'])
@@ -165,7 +165,7 @@
 
                 <div class="border-t border-[#2F313B] px-3 py-3">
                     <div class="flex items-center justify-between gap-2">
-                        <div class="flex min-w-0 items-center gap-2.5">
+                        <div class="flex min-h-[44px] min-w-0 items-center gap-2.5">
                             <span class="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md bg-[#313340] text-xs font-semibold text-[#F4F4F5]">
                                 {{ $adminInitials }}
                             </span>
@@ -180,7 +180,7 @@
                                 type="submit"
                                 aria-label="Keluar"
                                 title="Keluar"
-                                class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#A1A1AA] transition hover:bg-[#2A2C35] hover:text-white">
+                                class="inline-flex h-11 w-11 items-center justify-center rounded-md text-[#A1A1AA] transition hover:bg-[#2A2C35] hover:text-white">
                                 <x-gn-icon name="log-out" class="h-4 w-4" />
                             </button>
                         </form>

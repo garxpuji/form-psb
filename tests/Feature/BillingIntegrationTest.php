@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Jobs\SyncPsbOrderToBillingJob;
+use App\Models\BillingPackageMap;
 use App\Models\BillingRoutingRule;
 use App\Models\BillingTenant;
 use App\Models\Odp;
@@ -230,6 +231,12 @@ class BillingIntegrationTest extends TestCase
 
         Queue::assertPushed(SyncPsbOrderToBillingJob::class, fn (SyncPsbOrderToBillingJob $job) => $job->orderId === $order->id);
 
+        BillingPackageMap::create([
+            'billing_tenant_id' => $tenant->id,
+            'paket_id' => $order->paket_id,
+            'package_name' => 'LITE 10MB',
+        ]);
+
         // Execute the queued job against a faked CI3 webhook response and verify HMAC + payload contract
         Http::fake([
             'https://bill2-gmi.gayuh.net.id/api/psb/customers' => Http::response([
@@ -264,7 +271,7 @@ class BillingIntegrationTest extends TestCase
                 && $decoded['network']['user_mikrotik'] === 'KD-101190-SITI NURHAIDA'
                 && $decoded['network']['ip_address'] === '172.16.101.190'
                 && $decoded['network']['user_profile'] === ''
-                && $decoded['package']['name'] === '10mbps'
+                && $decoded['package']['name'] === 'LITE 10MB'
                 && ! array_key_exists('foto_ktp_pelanggan', $decoded)
                 && ! array_key_exists('photos', $decoded);
         });
@@ -319,6 +326,12 @@ class BillingIntegrationTest extends TestCase
             'status_sync' => 'success',
             'billing_tenant_id' => $tenant->id,
             'billing_status' => 'pending',
+        ]);
+
+        BillingPackageMap::create([
+            'billing_tenant_id' => $tenant->id,
+            'paket_id' => $order->paket_id,
+            'package_name' => 'LITE 10MB',
         ]);
 
         // Sequence: 1st call returns permanent 422, 2nd call returns transient 500

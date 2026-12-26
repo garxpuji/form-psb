@@ -58,6 +58,14 @@ class BillingTenant extends Model
     }
 
     /**
+     * @return HasMany<BillingPackageMap, $this>
+     */
+    public function packageMaps(): HasMany
+    {
+        return $this->hasMany(BillingPackageMap::class, 'billing_tenant_id');
+    }
+
+    /**
      * @return HasMany<PsbOrder, $this>
      */
     public function psbOrders(): HasMany

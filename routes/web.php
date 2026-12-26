@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\BillingPackageMapController;
 use App\Http\Controllers\Admin\BillingRoutingRuleController;
 use App\Http\Controllers\Admin\BillingTenantController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -96,6 +97,9 @@ Route::middleware(['auth', 'active'])->group(function (): void {
             Route::post('/billing-rules/import', [BillingRoutingRuleController::class, 'importCsv'])
                 ->name('billing-rules.import');
             Route::resource('billing-rules', BillingRoutingRuleController::class)->only(['index', 'store', 'update', 'destroy']);
+
+            Route::get('/billing-packages', [BillingPackageMapController::class, 'index'])->name('billing-packages.index');
+            Route::put('/billing-packages', [BillingPackageMapController::class, 'update'])->name('billing-packages.update');
 
             Route::resource('routers', RouterController::class)->only(['index', 'store', 'update', 'destroy']);
             Route::resource('sales', SaleController::class)->only(['index', 'store', 'update', 'destroy']);

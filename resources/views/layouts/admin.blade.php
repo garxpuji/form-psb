@@ -52,6 +52,7 @@
             'items' => [
                 ['route' => 'admin.billing-tenants.index', 'label' => 'Billing', 'icon' => 'receipt', 'active' => request()->routeIs('admin.billing-tenants.*'), 'badge' => null],
                 ['route' => 'admin.billing-rules.index', 'label' => 'Routing billing', 'icon' => 'git-branch', 'active' => request()->routeIs('admin.billing-rules.*'), 'badge' => null],
+                ['route' => 'admin.billing-packages.index', 'label' => 'Paket billing', 'icon' => 'tag', 'active' => request()->routeIs('admin.billing-packages.*'), 'badge' => null],
                 ['route' => 'admin.telegram-groups.index', 'label' => 'Telegram', 'icon' => 'send', 'active' => request()->routeIs('admin.telegram-groups.*'), 'badge' => null],
             ],
         ],

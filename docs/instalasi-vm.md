@@ -257,7 +257,8 @@ Masuk melalui `https://psb.example.com/login`, lalu isi data operasional berikut
 2. Di **Master Sales**, **Master ODP**, dan **Master Paket**, isi pemetaan router distribusi, status upgrade ODP, profil PPPoE, dan limit Simple Queue sesuai jaringan Anda.
 3. Di **Grup Telegram**, masukkan `chat_id` serta `thread_id` untuk grup yang memakai topik. Tandai satu grup utama **ALL TEAM PSB**. Beri bot akses kirim ke grup tujuan. Setelah mengisi `TELEGRAM_BOT_TOKEN`, jalankan `sudo -u www-data php artisan config:cache`, lalu klik **Tes Koneksi Bot** untuk memeriksa identitas bot.
 4. Di **Manajemen User**, buat akun teknisi dan tetapkan grup Telegram. Di **Slot Monitor IP**, klik **Sync Router Ini** untuk satu router distribusi dan periksa waktu pembaruan serta daftar slot.
-5. *(Opsional)* Jika ingin mengaktifkan pencatatan otomatis ke Google Sheets (tab `ALL_PSB`, `REKAP_SALES`, dan tab per prefix ODP), ikuti langkah di [Panduan Setup Google Sheets](google-sheets-setup.md) lalu uji dengan `sudo -u www-data php artisan gsheets:test`.
+5. Jika memakai billing CI3, isi **Paket billing** untuk setiap tenant dengan nama paket yang persis sama seperti di billing. PSB dengan paket yang belum dipetakan ditahan dengan status billing gagal dan bisa dikirim ulang setelah pemetaannya diisi.
+6. *(Opsional)* Jika ingin mengaktifkan pencatatan otomatis ke Google Sheets (tab `ALL_PSB`, `REKAP_SALES`, dan tab per prefix ODP), ikuti langkah di [Panduan Setup Google Sheets](google-sheets-setup.md) lalu uji dengan `sudo -u www-data php artisan gsheets:test`.
 
 ### Opsional untuk perintah Telegram `/cekid`
 

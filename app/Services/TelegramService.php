@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\TelegramTransientException;
 use App\Jobs\SendTelegramOrderPhotosJob;
+use App\Jobs\SendTelegramReportJob;
 use App\Models\PsbOrder;
 use App\Models\TelegramGroup;
 use App\Models\User;
@@ -120,6 +122,10 @@ class TelegramService
         return $body;
     }
 
+    /**
+     * Send the PSB report now, or queue it for another attempt when Telegram is temporarily unreachable.
+     * Never throws, so a Telegram outage cannot break order submission.
+     */
     public function sendPsbReport(PsbOrder $order, ?User $user = null): bool
     {
         $order->loadMissing(['user.telegramGroup', 'odp', 'paket', 'sales']);
@@ -134,22 +140,16 @@ class TelegramService
         }
 
         try {
-            $group = $this->resolveTargetGroup($targetUser);
-            $message = $this->formatOrderMessage($order, $targetUser);
+            return $this->deliverPsbReport($order, $targetUser);
+        } catch (TelegramTransientException $e) {
+            Log::warning('TelegramService: Laporan PSB belum terkirim dan akan dikirim ulang.', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
 
-            $sentText = $this->sendMessage(
-                chatId: $group->chat_id,
-                text: $message,
-                threadId: $group->thread_id,
-            );
+            $this->queueReportRetry($order);
 
-            SendTelegramOrderPhotosJob::dispatch(
-                orderId: $order->id,
-                chatId: (string) $group->chat_id,
-                threadId: $group->thread_id,
-            )->afterCommit();
-
-            return $sentText;
+            return false;
         } catch (\Throwable $e) {
             Log::error('TelegramService: Gagal mengirim laporan PSB ke Telegram.', [
                 'order_id' => $order->id,
@@ -157,6 +157,43 @@ class TelegramService
             ]);
 
             return false;
+        }
+    }
+
+    /**
+     * Send the report text, then queue its photos.
+     *
+     * @throws TelegramTransientException when sending again later can succeed
+     */
+    public function deliverPsbReport(PsbOrder $order, User $targetUser): bool
+    {
+        $group = $this->resolveTargetGroup($targetUser);
+
+        $sentText = $this->sendMessage(
+            chatId: $group->chat_id,
+            text: $this->formatOrderMessage($order, $targetUser),
+            threadId: $group->thread_id,
+            throwOnTransientFailure: true,
+        );
+
+        SendTelegramOrderPhotosJob::dispatch(
+            orderId: $order->id,
+            chatId: (string) $group->chat_id,
+            threadId: $group->thread_id,
+        )->afterCommit();
+
+        return $sentText;
+    }
+
+    private function queueReportRetry(PsbOrder $order): void
+    {
+        try {
+            SendTelegramReportJob::dispatch($order->id)->delay(now()->addSeconds(30))->afterCommit();
+        } catch (\Throwable $e) {
+            Log::error('TelegramService: Kirim ulang laporan PSB gagal dijadwalkan.', [
+                'order_id' => $order->id,
+                'error' => $this->redactBotToken($e->getMessage()),
+            ]);
         }
     }
 
@@ -239,7 +276,8 @@ class TelegramService
             ]);
 
             if ($throwOnTransientFailure) {
-                throw new RuntimeException('Koneksi Telegram gagal saat mengirim album foto: '.$safeError, previous: $e);
+                // Not chained: failed_jobs would store the original message with the bot token.
+                throw new RuntimeException('Koneksi Telegram gagal saat mengirim album foto: '.$safeError);
             }
 
             return false;
@@ -268,7 +306,8 @@ class TelegramService
         string $text,
         ?int $threadId = null,
         ?int $replyToMessageId = null,
-        ?string $parseMode = null
+        ?string $parseMode = null,
+        bool $throwOnTransientFailure = false
     ): bool {
         $botToken = trim((string) config('services.telegram.bot_token', ''));
 
@@ -301,10 +340,19 @@ class TelegramService
             $payload['parse_mode'] = $parseMode;
         }
 
-        $response = Http::connectTimeout(min($timeout, 3))
-            ->timeout($timeout)
-            ->withoutRedirecting()
-            ->post($url, $payload);
+        try {
+            $response = Http::connectTimeout(min($timeout, 3))
+                ->timeout($timeout)
+                ->withoutRedirecting()
+                ->post($url, $payload);
+        } catch (ConnectionException $e) {
+            if (! $throwOnTransientFailure) {
+                throw $e;
+            }
+
+            // Not chained: the original message contains the bot token and failed_jobs stores the full chain.
+            throw new TelegramTransientException('Koneksi ke Telegram gagal: '.$this->redactBotToken($e->getMessage()));
+        }
 
         if (! $response->successful()) {
             Log::error('TelegramService: API Telegram mengembalikan status error.', [
@@ -312,6 +360,10 @@ class TelegramService
                 'body' => $this->redactBotToken($response->body()),
                 'chat_id' => $chatId,
             ]);
+
+            if ($throwOnTransientFailure && ($response->status() === 429 || $response->serverError())) {
+                throw new TelegramTransientException("Telegram sendMessage mengembalikan HTTP {$response->status()}.");
+            }
 
             return false;
         }

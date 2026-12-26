@@ -13,6 +13,13 @@
         default => ['Belum terpasang', 'gn-chip-danger'],
     };
     $latest = $backup['backups'][0] ?? null;
+    [$offsiteLabel, $offsiteChip] = match (true) {
+        $backup['offsite'] === 'failed' => ['Gagal dibuat', 'gn-chip-danger'],
+        $offsitePending > 0 => ['Menunggu dikirim', 'gn-chip-warning'],
+        $backup['offsite'] === 'off' => ['Belum aktif', ''],
+        $offsiteSentAt === null => ['Belum ada', ''],
+        default => ['Terkirim', 'gn-chip-success'],
+    };
 @endphp
 
 @section('content')
@@ -79,12 +86,38 @@
 
             @if ($problem)
                 <p role="alert" class="border-t border-[#E4E4E7] bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#991B1B]">
-                    {{ $problem['message'] }} Periksa <span class="font-mono text-xs">/var/log/form-psb-backup.log</span> di server.
+                    {{ $problem['message'] }}
+                    @unless (str_starts_with($problem['key'], 'offsite-pending') || str_starts_with($problem['key'], 'offsite-unconfigured'))
+                        Periksa <span class="font-mono text-xs">/var/log/form-psb-backup.log</span> di server.
+                    @endunless
                 </p>
             @elseif ($backup['state'] === BackupMonitor::STATE_REQUESTED && $backup['requested_at']->lt(now()->subMinutes(5)))
                 <p role="alert" class="border-t border-[#E4E4E7] bg-[#FFFBEB] px-4 py-3 text-[13px] text-[#92400E]">
                     Permintaan sejak {{ $backup['requested_at']->format('H:i') }} belum diproses. Periksa jadwal cron backup di server.
                 </p>
+            @endif
+        </section>
+
+        <section class="gn-panel mt-5 overflow-hidden">
+            <div class="gn-panel-head">
+                <h2 class="text-[13px] font-semibold text-[#18181B]">Salinan di Telegram</h2>
+                <span class="gn-chip {{ $offsiteChip }}">{{ $offsiteLabel }}</span>
+            </div>
+            @if ($backup['offsite'] === 'off' && $offsitePending === 0)
+                <p class="p-4 text-[13px] text-ink-muted">
+                    Backup hanya tersimpan di server ini dan ikut hilang jika server rusak. Cara mengaktifkan salinan terenkripsi ada di panduan instalasi VM.
+                </p>
+            @else
+                <dl class="grid grid-cols-1 gap-4 p-4 text-[13px] sm:grid-cols-3">
+                    <div>
+                        <dt class="text-ink-muted">Terakhir terkirim</dt>
+                        <dd class="mt-0.5 font-medium text-[#18181B]">{{ $offsiteSentAt?->format('d/m/Y H:i') ?? 'Belum pernah' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-ink-muted">Menunggu dikirim</dt>
+                        <dd class="mt-0.5 font-medium tabular-nums text-[#18181B]">{{ $offsitePending }} file</dd>
+                    </div>
+                </dl>
             @endif
         </section>
 

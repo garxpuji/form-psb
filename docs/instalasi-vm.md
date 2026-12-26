@@ -383,6 +383,40 @@ Menu **Sistem > Backup** menampilkan status, daftar backup, dan tombol **Backup 
 
 Aplikasi mengirim peringatan ke grup Telegram NOC jika backup gagal atau backup terbaru lebih tua dari 26 jam. Pemeriksaannya setiap jam dan memerlukan scheduler Laravel. Peringatan ini ikut mati jika VM mati, dan tidak mencakup kegagalan salinan `restic`, jadi tetap periksa `sudo tail /var/log/form-psb-backup.log` dan `sudo journalctl -t form-psb-backup` secara berkala.
 
+**Salinan terenkripsi ke Telegram**
+
+Setelah setiap backup, skrip bisa membuat salinan terenkripsi yang dikirim bot ke grup Telegram khusus. Database dan `.env` selalu lengkap, sedangkan foto hanya yang baru sejak salinan terakhir. File yang lebih besar dari 45 MB dipecah. VM hanya menyimpan sertifikat publik, jadi file di grup tidak bisa dibuka tanpa kunci pribadi.
+
+1. Di komputer Anda, bukan di VM, buat pasangan kunci. OpenSSL 3 diperlukan dan tersedia di Git Bash. Perintah ini meminta kata sandi baru untuk mengunci kunci pribadi.
+
+```bash
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -days 36500 -subj "/CN=form-psb-backup" \
+  -keyout psb-backup-kunci.pem -out psb-backup-publik.pem
+```
+
+Simpan `psb-backup-kunci.pem` dan kata sandinya di dua tempat di luar VM dan Telegram. Jika salah satunya hilang, salinan tidak bisa dibuka oleh siapa pun.
+
+2. Pasang sertifikat publiknya di VM.
+
+```bash
+sudo install -d -m 755 /etc/form-psb-backup
+sudo install -o root -g root -m 644 psb-backup-publik.pem /etc/form-psb-backup/publik.pem
+```
+
+3. Buat grup Telegram khusus, masukkan bot, lalu isi `BACKUP_TELEGRAM_CHAT_ID` di `.env` dan jalankan `sudo -u www-data php artisan config:cache`. Jangan pakai grup teknisi.
+
+4. Jalankan `form-psb-backup`, lalu `sudo -u www-data php artisan backup:send-telegram --now`. Setelah itu scheduler Laravel memeriksa outbox setiap lima menit dan mencoba lagi 30 menit setelah pengiriman gagal.
+
+Untuk membuka salinan, unduh filenya dari Telegram. File yang dipecah digabung sesuai urutan nomor.
+
+```bash
+openssl cms -decrypt -binary -inform DER -inkey psb-backup-kunci.pem -in psb-<waktu>-data.tar.cms -out data.tar
+cat psb-<waktu>-foto.tar.cms.* > foto.tar.cms
+openssl cms -decrypt -binary -inform DER -inkey psb-backup-kunci.pem -in foto.tar.cms -out foto.tar
+```
+
+Pakai hasilnya hanya jika perintah selesai tanpa error. Memulihkan semua foto memerlukan seluruh file `foto` sejak salinan pertama. Untuk mengirim ulang semua foto, misalnya setelah mengganti kunci, hapus `/var/lib/form-psb-backup/.foto-tersalin` lalu jalankan backup lagi.
+
 **Uji restore**
 
 Lakukan minimal sebulan sekali. Langkah ini memakai database dan folder sementara, jadi data asli tidak tersentuh. Jalankan semua blok di sesi Bash yang sama.

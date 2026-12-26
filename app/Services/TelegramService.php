@@ -19,6 +19,9 @@ use RuntimeException;
 
 class TelegramService
 {
+    /** Seconds allowed for one upload; the largest backup part is 45 MB. */
+    private const DOCUMENT_TIMEOUT = 300;
+
     public const FAILED_POE_IP_LABEL = '⚠️ GAGAL AUTO-CONFIG (CEK NOC)';
 
     /**
@@ -402,6 +405,68 @@ class TelegramService
 
             return false;
         }
+    }
+
+    /**
+     * Upload one file as a Telegram document. The file is streamed, so its size does not affect memory usage.
+     * Never throws; the caller keeps the file and tries again later when this returns false.
+     */
+    public function sendDocument(string $path, string $chatId, ?int $threadId = null, string $caption = ''): bool
+    {
+        $botToken = trim((string) config('services.telegram.bot_token', ''));
+
+        if ($botToken === '') {
+            Log::warning('TelegramService: TELEGRAM_BOT_TOKEN belum diatur di environment. Dokumen tidak dikirim.');
+
+            return false;
+        }
+
+        $stream = @fopen($path, 'rb');
+
+        if ($stream === false) {
+            Log::error('TelegramService: Dokumen tidak bisa dibaca.', ['file' => basename($path)]);
+
+            return false;
+        }
+
+        $payload = ['chat_id' => $chatId];
+
+        if ($caption !== '') {
+            $payload['caption'] = $caption;
+        }
+
+        if ($threadId !== null && $threadId > 0) {
+            $payload['message_thread_id'] = (string) $threadId;
+        }
+
+        try {
+            $response = Http::connectTimeout(5)
+                ->timeout(self::DOCUMENT_TIMEOUT)
+                ->withoutRedirecting()
+                ->attach('document', $stream, basename($path))
+                ->post("https://api.telegram.org/bot{$botToken}/sendDocument", $payload);
+
+            if ($response->successful()) {
+                return true;
+            }
+
+            Log::error('TelegramService: Telegram menolak dokumen.', [
+                'file' => basename($path),
+                'status' => $response->status(),
+                'body' => $this->redactBotToken($response->body()),
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('TelegramService: Gagal mengirim dokumen ke Telegram.', [
+                'file' => basename($path),
+                'error' => $this->redactBotToken($e->getMessage()),
+            ]);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        return false;
     }
 
     private function redactBotToken(string $message): string

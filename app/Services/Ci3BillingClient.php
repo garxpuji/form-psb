@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\BillingPackageMap;
 use App\Models\BillingTenant;
 use App\Models\PsbOrder;
 use App\Support\SsrfHostValidator;
@@ -117,7 +118,7 @@ class Ci3BillingClient
      *
      * @return array<string, mixed>
      */
-    public function buildCustomerPayload(PsbOrder $order): array
+    public function buildCustomerPayload(PsbOrder $order, BillingTenant $tenant): array
     {
         $order->loadMissing(['odp', 'paket', 'sales', 'provisionedRouter', 'ipSlot']);
 
@@ -143,6 +144,16 @@ class Ci3BillingClient
             $ipAddress = trim((string) $order->hasil_poe_ip);
         }
 
+        $localPackageName = trim((string) $order->paket?->nama_paket);
+        $billingPackageName = BillingPackageMap::resolveName($tenant->id, (int) $order->paket_id, $order->sales_id);
+
+        // CI3 falls back to matching by speed, which can silently pick a package with the wrong price.
+        if ($billingPackageName === null) {
+            throw new RuntimeException(
+                "Paket \"{$localPackageName}\" belum dipetakan untuk billing {$tenant->code}. Isi di menu Paket billing, lalu kirim ulang."
+            );
+        }
+
         return [
             'external_psb_id' => (int) $order->id,
             'customer' => [
@@ -165,7 +176,7 @@ class Ci3BillingClient
                 'mac_address' => trim((string) $order->mac_address),
             ],
             'package' => [
-                'name' => trim((string) ($order->paket?->nama_paket ?? '')),
+                'name' => $billingPackageName,
                 'pppoe_profile' => trim((string) ($order->paket?->pppoe_profile ?? '')),
                 'queue_max_limit' => trim((string) ($order->paket?->queue_max_limit ?? '')),
             ],
@@ -199,7 +210,7 @@ class Ci3BillingClient
         }
 
         try {
-            $payload = $this->buildCustomerPayload($order);
+            $payload = $this->buildCustomerPayload($order, $tenant);
         } catch (RuntimeException $e) {
             return [
                 'ok' => false,

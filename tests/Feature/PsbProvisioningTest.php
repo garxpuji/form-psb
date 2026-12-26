@@ -563,6 +563,7 @@ class PsbProvisioningTest extends TestCase
             route('admin.routers.index'),
             route('admin.sales.index'),
             route('admin.pakets.index'),
+            route('admin.billing-packages.index'),
             route('admin.telegram-groups.index'),
             route('admin.users.index'),
         ];

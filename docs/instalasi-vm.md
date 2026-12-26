@@ -370,11 +370,18 @@ Cron mengikuti zona waktu VM. Periksa dengan `timedatectl`, lalu atur ke WIB den
 ```bash
 sudo tee /etc/cron.d/form-psb-backup >/dev/null <<'CRON'
 30 2 * * * root /usr/local/sbin/form-psb-backup-harian >>/var/log/form-psb-backup.log 2>&1 || echo "Backup Form PSB gagal" | logger -t form-psb-backup -p user.err
+* * * * * root /usr/local/sbin/form-psb-backup --if-requested >>/var/log/form-psb-backup.log 2>&1 || echo "Backup Form PSB gagal" | logger -t form-psb-backup -p user.err
 CRON
 sudo chmod 644 /etc/cron.d/form-psb-backup
 ```
 
-Periksa hasilnya dengan `sudo tail /var/log/form-psb-backup.log` dan `sudo journalctl -t form-psb-backup`. Kegagalan backup belum dikirim ke Telegram, jadi masukkan pemeriksaan ini ke rutinitas mingguan.
+Baris kedua menjalankan backup yang diminta dari panel NOC. Jika aplikasi tidak berada di `/var/www/form-psb`, tambahkan `APP_DIR=/lokasi/aplikasi` sebelum perintah di kedua baris.
+
+**Halaman Backup di panel NOC**
+
+Menu **Sistem > Backup** menampilkan status, daftar backup, dan tombol **Backup sekarang**. Statusnya muncul setelah backup pertama berjalan. Aplikasi hanya membaca `/var/lib/form-psb-backup/status.json` dan menaruh permintaan di folder `request`. Skrip tetap berjalan sebagai `root`, dan file backup tidak bisa dibuka atau diunduh dari web karena berisi foto KTP dan `.env`. Jika `STATUS_DIR` skrip diubah, samakan `BACKUP_STATUS_DIR` di `.env`.
+
+Aplikasi mengirim peringatan ke grup Telegram NOC jika backup gagal atau backup terbaru lebih tua dari 26 jam. Pemeriksaannya setiap jam dan memerlukan scheduler Laravel. Peringatan ini ikut mati jika VM mati, dan tidak mencakup kegagalan salinan `restic`, jadi tetap periksa `sudo tail /var/log/form-psb-backup.log` dan `sudo journalctl -t form-psb-backup` secara berkala.
 
 **Uji restore**
 

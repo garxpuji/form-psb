@@ -3,10 +3,16 @@
 # Backup Form PSB di VM Debian/Ubuntu: database MariaDB, storage/app/private, dan .env.
 # Jalankan sebagai root. Panduan cron dan uji restore ada di docs/instalasi-vm.md.
 #
+# Pemakaian:
+#   form-psb-backup                  buat backup sekarang (dipakai cron harian)
+#   form-psb-backup --if-requested   buat backup hanya jika diminta dari panel NOC
+#
 # Variabel opsional:
 #   APP_DIR         lokasi aplikasi        (bawaan /var/www/form-psb)
 #   BACKUP_DIR      lokasi hasil backup    (bawaan /var/backups/form-psb)
 #   RETENTION_DAYS  umur backup lokal      (bawaan 14 hari)
+#   STATUS_DIR      laporan untuk panel    (bawaan /var/lib/form-psb-backup)
+#   WEB_GROUP       grup web server        (bawaan www-data)
 
 set -Eeuo pipefail
 umask 077
@@ -14,16 +20,58 @@ umask 077
 APP_DIR=${APP_DIR:-/var/www/form-psb}
 BACKUP_DIR=${BACKUP_DIR:-/var/backups/form-psb}
 RETENTION_DAYS=${RETENTION_DAYS:-14}
+STATUS_DIR=${STATUS_DIR:-/var/lib/form-psb-backup}
+WEB_GROUP=${WEB_GROUP:-www-data}
 
+request_file="$STATUS_DIR/request/backup"
+trigger=schedule
 work_dir=''
+started_at=''
+fail_message=''
+report_status=0
+step='Persiapan backup'
 
 log() {
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
 }
 
 fail() {
+    fail_message=$*
     log "GAGAL: $*" >&2
     exit 1
+}
+
+list_backups() {
+    find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d \
+        -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' "$@"
+}
+
+# Folder status milik root: aplikasi hanya bisa membaca status dan menaruh permintaan.
+prepare_status() {
+    install -d -o root -g "$WEB_GROUP" -m 750 "$STATUS_DIR" &&
+        install -d -o root -g "$WEB_GROUP" -m 770 "$STATUS_DIR/request"
+}
+
+# Isinya hanya waktu, ukuran, dan pesan singkat. Lokasi serta isi backup tidak ikut ditulis.
+write_status() {
+    local state=$1 finished_at=$2 message=$3 backups='' dir tmp
+
+    while IFS= read -r dir; do
+        backups+="${backups:+,}{\"name\":\"${dir##*/}\",\"created_at\":$(stat -c %Y -- "$dir"),\"size_bytes\":$(du -sb -- "$dir" | cut -f1)}"
+    done < <(list_backups | sort -r)
+
+    tmp=$(mktemp "$STATUS_DIR/.status-XXXXXXXX") &&
+        printf '{"state":"%s","trigger":"%s","started_at":%s,"finished_at":%s,"message":"%s","retention_days":%s,"backups":[%s]}\n' \
+            "$state" "$trigger" "$started_at" "$finished_at" "${message//[\"\\]/}" "$RETENTION_DAYS" "$backups" >"$tmp" &&
+        chgrp "$WEB_GROUP" "$tmp" &&
+        chmod 640 "$tmp" &&
+        mv -f -- "$tmp" "$STATUS_DIR/status.json"
+}
+
+# Laporan status tidak boleh menggagalkan backup.
+report() {
+    ((report_status == 1)) || return 0
+    write_status "$@" || log 'PERINGATAN: status untuk panel NOC tidak bisa ditulis.' >&2
 }
 
 cleanup() {
@@ -34,6 +82,7 @@ cleanup() {
     fi
     if ((status != 0)); then
         log "Backup tidak selesai (kode keluar $status)." >&2
+        report failed "$(date +%s)" "${fail_message:-Backup terhenti sebelum selesai.}"
     fi
 }
 
@@ -49,14 +98,42 @@ env_value() {
 }
 
 trap cleanup EXIT
-trap 'log "GAGAL: perintah pada baris $LINENO." >&2' ERR
+trap 'fail_message="$step gagal (baris $LINENO)."; log "GAGAL: perintah pada baris $LINENO." >&2' ERR
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+case ${1:-} in
+    '') ;;
+    --if-requested)
+        [[ -e $request_file ]] || exit 0
+        trigger=panel
+        ;;
+    *) fail "Pilihan tidak dikenal: $1" ;;
+esac
 
 [[ $(id -u) -eq 0 ]] || fail 'Jalankan sebagai root.'
 [[ $BACKUP_DIR == /* ]] || fail 'BACKUP_DIR harus berupa path absolut.'
 [[ $BACKUP_DIR/ != "${APP_DIR%/}"/* ]] || fail 'BACKUP_DIR tidak boleh berada di dalam APP_DIR.'
 [[ $RETENTION_DAYS =~ ^[1-9][0-9]*$ ]] || fail 'RETENTION_DAYS harus berupa angka minimal 1.'
+[[ $STATUS_DIR == /* ]] || fail 'STATUS_DIR harus berupa path absolut.'
+
+mkdir -p -- "$BACKUP_DIR"
+exec 9>"$BACKUP_DIR/.lock"
+if ! flock -n 9; then
+    # Permintaan dari panel tetap tersimpan dan dicoba lagi pada menit berikutnya.
+    [[ $trigger == schedule ]] || exit 0
+    fail 'Backup lain masih berjalan.'
+fi
+
+started_at=$(date +%s)
+if prepare_status; then
+    report_status=1
+else
+    log 'PERINGATAN: folder status untuk panel NOC tidak bisa disiapkan.' >&2
+fi
+rm -f -- "$request_file"
+report running null ''
+
 [[ -s $APP_DIR/.env ]] || fail "$APP_DIR/.env tidak ditemukan atau kosong."
 [[ -d $APP_DIR/storage/app/private ]] || fail "$APP_DIR/storage/app/private tidak ditemukan."
 
@@ -68,26 +145,25 @@ case $db_host in
     *) fail 'DB_HOST bukan database lokal. Skrip ini hanya mem-backup MariaDB di VM yang sama.' ;;
 esac
 
-mkdir -p -- "$BACKUP_DIR"
-exec 9>"$BACKUP_DIR/.lock"
-flock -n 9 || fail 'Backup lain masih berjalan.'
-
 stamp=$(date '+%Y%m%d-%H%M%S')
 target="$BACKUP_DIR/$stamp"
 [[ ! -e $target ]] || fail "$target sudah ada."
 work_dir=$(mktemp -d "$BACKUP_DIR/.tmp-XXXXXXXX")
 
 # Database lebih dulu: foto yang dirujuk isi dump sudah pasti ada saat arsip foto dibuat.
+step='Backup database'
 log "Backup database $db_name."
 mariadb-dump --single-transaction --quick --routines --triggers --events \
     --default-character-set=utf8mb4 "$db_name" | gzip >"$work_dir/database.sql.gz"
 last_line=$(gzip -dc "$work_dir/database.sql.gz" | tail -n 1)
 [[ $last_line == *'Dump completed'* ]] || fail 'Dump database tidak lengkap.'
 
+step='Backup foto'
 log 'Backup storage/app/private.'
 tar -C "$APP_DIR" -cf "$work_dir/storage-private.tar" storage/app/private
 tar -tf "$work_dir/storage-private.tar" >/dev/null
 
+step='Backup .env'
 log 'Backup .env.'
 install -m 600 "$APP_DIR/.env" "$work_dir/env"
 
@@ -97,9 +173,9 @@ install -m 600 "$APP_DIR/.env" "$work_dir/env"
 mv -- "$work_dir" "$target"
 work_dir=''
 
+step='Hapus backup lama'
 log "Hapus backup lokal yang lebih tua dari $RETENTION_DAYS hari."
-find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d \
-    -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' \
-    -mtime "+$RETENTION_DAYS" -exec rm -rf -- {} +
+list_backups -mtime "+$RETENTION_DAYS" -exec rm -rf -- {} +
 
+report success "$(date +%s)" ''
 log "Selesai: $target"

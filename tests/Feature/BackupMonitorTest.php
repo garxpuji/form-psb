@@ -11,10 +11,13 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -34,6 +37,9 @@ class BackupMonitorTest extends TestCase
 
         $this->statusDir = sys_get_temp_dir().'/psb-backup-test-'.Str::random(12);
         File::makeDirectory($this->statusDir.'/request', recursive: true);
+        File::makeDirectory($this->statusDir.'/outbox');
+        Config::set('services.backup.telegram_chat_id', '-100777');
+        Cache::flush();
         Config::set('services.backup.status_dir', $this->statusDir);
         $this->travelTo(now()->startOfDay()->addHours(9));
     }
@@ -140,12 +146,99 @@ class BackupMonitorTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_encrypted_copies_are_sent_once_to_the_backup_group(): void
+    {
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
+        $this->writeStatus('success', hoursAgo: 0, offsite: 'ok');
+        $this->addOffsiteFile('psb-20261227-023000-data.tar.cms');
+        $this->addOffsiteFile('psb-20261227-023000-foto.tar.cms.000');
+        // Anything the script did not produce must never leave the server.
+        $this->addOffsiteFile('psb-20261227-023000-data.tar');
+        $this->addOffsiteFile('env');
+
+        $this->artisan('backup:send-telegram')->assertSuccessful();
+        $this->artisan('backup:send-telegram')->assertSuccessful();
+
+        Http::assertSentCount(2);
+        $names = Http::recorded()->map(fn (array $record): string => collect($record[0]->data())->firstWhere('name', 'document')['filename']);
+        $this->assertSame(['psb-20261227-023000-data.tar.cms', 'psb-20261227-023000-foto.tar.cms.000'], $names->all());
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/sendDocument')
+            && collect($request->data())->firstWhere('name', 'chat_id')['contents'] === '-100777');
+        $this->assertSame(['env', 'psb-20261227-023000-data.tar'], collect(File::files($this->statusDir.'/outbox'))->map->getFilename()->sort()->values()->all());
+
+        $this->actingAsAdmin()->get(route('admin.backups.index'))
+            ->assertSee('Salinan di Telegram')
+            ->assertSee('Terkirim')
+            ->assertSee(now()->format('d/m/Y H:i'));
+    }
+
+    public function test_failed_upload_keeps_the_file_and_is_retried_later(): void
+    {
+        $attempts = 0;
+        Http::fake(function () use (&$attempts) {
+            return match (++$attempts) {
+                1 => throw new ConnectionException('Gagal menghubungi https://api.telegram.org/bottest-bot-token/sendDocument'),
+                2 => Http::response(['ok' => false, 'description' => 'chat not found'], 400),
+                default => Http::response(['ok' => true]),
+            };
+        });
+        Log::spy();
+        $this->addOffsiteFile('psb-20261227-023000-data.tar.cms');
+
+        $this->artisan('backup:send-telegram')->assertFailed();
+        $this->artisan('backup:send-telegram')->assertSuccessful();
+        $this->assertSame(1, $attempts);
+        $this->assertFileExists($this->statusDir.'/outbox/psb-20261227-023000-data.tar.cms');
+
+        $this->travel(31)->minutes();
+        $this->artisan('backup:send-telegram')->assertFailed();
+        $this->artisan('backup:send-telegram', ['--now' => true])->assertSuccessful();
+        $this->assertSame(3, $attempts);
+        $this->assertFileDoesNotExist($this->statusDir.'/outbox/psb-20261227-023000-data.tar.cms');
+
+        Log::shouldHaveReceived('error')->withArgs(
+            fn (string $message, array $context = []): bool => str_contains((string) ($context['error'] ?? ''), '[REDACTED-BOT-TOKEN]')
+                && ! str_contains($context['error'], 'test-bot-token')
+        )->once();
+    }
+
+    public function test_offsite_problems_are_reported_only_when_they_matter(): void
+    {
+        Http::fake();
+        $monitor = app(BackupMonitor::class);
+
+        $this->writeStatus('success', hoursAgo: 1);
+        $this->assertNull($monitor->problem());
+
+        $this->writeStatus('success', hoursAgo: 1, offsite: 'failed');
+        $this->assertStringContainsString('gagal dibuat', $monitor->problem()['message']);
+
+        $this->writeStatus('success', hoursAgo: 1, offsite: 'ok');
+        $this->addOffsiteFile('psb-20261227-023000-data.tar.cms', hoursAgo: 1);
+        $this->assertNull($monitor->problem());
+
+        $this->addOffsiteFile('psb-20261226-023000-data.tar.cms', hoursAgo: 4);
+        $this->assertStringContainsString('2 file salinan backup belum terkirim', $monitor->problem()['message']);
+
+        Config::set('services.backup.telegram_chat_id', '');
+        $this->assertStringContainsString('BACKUP_TELEGRAM_CHAT_ID', $monitor->problem()['message']);
+        $this->artisan('backup:send-telegram')->assertSuccessful();
+        Http::assertNothingSent();
+    }
+
+    private function addOffsiteFile(string $name, int $hoursAgo = 0): void
+    {
+        $path = $this->statusDir.'/outbox/'.$name;
+        File::put($path, 'isi terenkripsi');
+        touch($path, now()->subHours($hoursAgo)->timestamp);
+    }
+
     private function actingAsAdmin(): static
     {
         return $this->actingAs(User::where('username', 'admin')->firstOrFail());
     }
 
-    private function writeStatus(string $state, int $hoursAgo, ?int $backupHoursAgo = null, string $message = ''): void
+    private function writeStatus(string $state, int $hoursAgo, ?int $backupHoursAgo = null, string $message = '', string $offsite = 'off'): void
     {
         $startedAt = now()->subHours($hoursAgo);
         $createdAt = now()->subHours($backupHoursAgo ?? $hoursAgo);
@@ -157,6 +250,7 @@ class BackupMonitorTest extends TestCase
             'finished_at' => $state === 'running' ? null : $startedAt->timestamp,
             'message' => $message,
             'retention_days' => 14,
+            'offsite' => $offsite,
             'backups' => [[
                 'name' => $createdAt->format('Ymd-His'),
                 'created_at' => $createdAt->timestamp,

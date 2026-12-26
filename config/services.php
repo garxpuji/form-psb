@@ -76,6 +76,9 @@ return [
     'backup' => [
         // Written by scripts/backup-form-psb.sh; must match its STATUS_DIR.
         'status_dir' => rtrim((string) env('BACKUP_STATUS_DIR', '/var/lib/form-psb-backup'), '/'),
+        // Dedicated private group for the encrypted copies.
+        'telegram_chat_id' => trim((string) env('BACKUP_TELEGRAM_CHAT_ID', '')),
+        'telegram_thread_id' => (int) env('BACKUP_TELEGRAM_THREAD_ID', 0),
     ],
 
     'ktp_ocr' => [

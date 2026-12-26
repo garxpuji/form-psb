@@ -57,6 +57,12 @@ Schedule::call(function (TelegramService $telegramService): void {
     }
 })->name('monitor-failed-jobs')->hourly()->withoutOverlapping();
 
+// Uploads can take minutes, so they must not hold up the other scheduled tasks.
+Schedule::command('backup:send-telegram')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(60)
+    ->runInBackground();
+
 Schedule::call(function (BackupMonitor $backupMonitor, TelegramService $telegramService): void {
     $notifiedKey = 'backup-monitor:noc-notified';
     $problem = $backupMonitor->problem();

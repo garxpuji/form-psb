@@ -21,6 +21,8 @@ class BackupController extends Controller
         return view('admin.backups.index', [
             'backup' => $monitor->status(),
             'problem' => $monitor->problem(),
+            'offsitePending' => count($monitor->pendingOffsiteFiles()),
+            'offsiteSentAt' => $monitor->lastOffsiteSentAt(),
         ]);
     }
 

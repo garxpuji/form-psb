@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Reads the status written by scripts/backup-form-psb.sh and leaves requests for it.
@@ -29,6 +30,13 @@ class BackupMonitor
 
     private const MAX_RUNNING_HOURS = 2;
 
+    private const MAX_OFFSITE_PENDING_HOURS = 3;
+
+    private const LAST_SENT_KEY = 'backup-offsite:last-sent-at';
+
+    /** Only names produced by the backup script are ever sent. */
+    private const OFFSITE_FILE_PATTERN = '/^psb-\d{8}-\d{6}-(?:data|foto)\.tar\.cms(?:\.\d{3})?$/';
+
     /**
      * @return array{
      *     state: string,
@@ -38,6 +46,7 @@ class BackupMonitor
      *     requested_at: ?Carbon,
      *     message: string,
      *     retention_days: ?int,
+     *     offsite: string,
      *     backups: list<array{name: string, created_at: Carbon, size_bytes: int}>
      * }
      */
@@ -55,6 +64,7 @@ class BackupMonitor
                 'requested_at' => null,
                 'message' => '',
                 'retention_days' => null,
+                'offsite' => 'off',
                 'backups' => [],
             ];
         }
@@ -83,6 +93,7 @@ class BackupMonitor
             'requested_at' => $requestedAt,
             'message' => $message,
             'retention_days' => isset($data['retention_days']) ? (int) $data['retention_days'] : null,
+            'offsite' => (string) ($data['offsite'] ?? 'off'),
             'backups' => array_values(array_map(fn (array $backup): array => [
                 'name' => (string) ($backup['name'] ?? ''),
                 'created_at' => $this->toTime($backup['created_at'] ?? 0),
@@ -123,7 +134,7 @@ class BackupMonitor
         $latest = $status['backups'][0]['created_at'] ?? null;
 
         if ($latest !== null && $latest->gte(now()->subHours(self::MAX_AGE_HOURS))) {
-            return null;
+            return $this->offsiteProblem($status);
         }
 
         return [
@@ -131,6 +142,72 @@ class BackupMonitor
             'message' => $latest === null
                 ? 'Belum ada backup yang berhasil.'
                 : 'Backup terakhir yang berhasil dibuat '.$latest->format('d/m/Y H:i').', sudah lebih dari '.self::MAX_AGE_HOURS.' jam.',
+        ];
+    }
+
+    /**
+     * Encrypted copies waiting to be sent, oldest first.
+     *
+     * @return list<string>
+     */
+    public function pendingOffsiteFiles(): array
+    {
+        $files = array_values(array_filter(
+            glob(config('services.backup.status_dir').'/outbox/psb-*') ?: [],
+            fn (string $path): bool => is_file($path)
+                && ! is_link($path)
+                && preg_match(self::OFFSITE_FILE_PATTERN, basename($path)) === 1
+        ));
+        sort($files);
+
+        return $files;
+    }
+
+    public function lastOffsiteSentAt(): ?Carbon
+    {
+        return $this->toTime(Cache::get(self::LAST_SENT_KEY));
+    }
+
+    public function markOffsiteSent(): void
+    {
+        Cache::forever(self::LAST_SENT_KEY, now()->timestamp);
+    }
+
+    /**
+     * @param  array{offsite: string, started_at: ?Carbon}  $status
+     * @return array{key: string, message: string}|null
+     */
+    private function offsiteProblem(array $status): ?array
+    {
+        if ($status['offsite'] === 'failed') {
+            return [
+                'key' => 'offsite-failed:'.$status['started_at']?->timestamp,
+                'message' => 'Backup di server berhasil, tetapi salinan terenkripsi untuk Telegram gagal dibuat.',
+            ];
+        }
+
+        $pending = $this->pendingOffsiteFiles();
+
+        if ($pending === []) {
+            return null;
+        }
+
+        if (config('services.backup.telegram_chat_id') === '') {
+            return [
+                'key' => 'offsite-unconfigured',
+                'message' => 'Salinan backup belum bisa dikirim karena BACKUP_TELEGRAM_CHAT_ID di .env belum diisi.',
+            ];
+        }
+
+        $oldest = $this->toTime(min(array_map(fn (string $path): int => (int) @filemtime($path), $pending)));
+
+        if ($oldest->gte(now()->subHours(self::MAX_OFFSITE_PENDING_HOURS))) {
+            return null;
+        }
+
+        return [
+            'key' => 'offsite-pending:'.now()->toDateString(),
+            'message' => count($pending).' file salinan backup belum terkirim ke Telegram sejak '.$oldest->format('d/m/Y H:i').'.',
         ];
     }
 

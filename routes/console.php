@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Services\BackupMonitor;
 use App\Services\TelegramService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -55,3 +56,24 @@ Schedule::call(function (TelegramService $telegramService): void {
         Cache::forever($notifiedCountKey, $failedCount);
     }
 })->name('monitor-failed-jobs')->hourly()->withoutOverlapping();
+
+Schedule::call(function (BackupMonitor $backupMonitor, TelegramService $telegramService): void {
+    $notifiedKey = 'backup-monitor:noc-notified';
+    $problem = $backupMonitor->problem();
+
+    if ($problem === null) {
+        Cache::forget($notifiedKey);
+
+        return;
+    }
+
+    Log::warning('Backup aplikasi bermasalah.', ['problem' => $problem['message']]);
+
+    if (Cache::get($notifiedKey) === $problem['key']) {
+        return;
+    }
+
+    if ($telegramService->sendNocAlert("⚠️ [AUTO-NOC] {$problem['message']}\nBuka menu Backup di aplikasi PSB untuk melihat status.")) {
+        Cache::forever($notifiedKey, $problem['key']);
+    }
+})->name('monitor-backup')->hourly()->withoutOverlapping();

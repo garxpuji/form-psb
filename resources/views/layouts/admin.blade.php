@@ -60,6 +60,7 @@
             'label' => 'Sistem',
             'items' => [
                 ['route' => 'admin.users.index', 'label' => 'Pengguna', 'icon' => 'users', 'active' => request()->routeIs('admin.users.*'), 'badge' => null],
+                ['route' => 'admin.backups.index', 'label' => 'Backup', 'icon' => 'copy', 'active' => request()->routeIs('admin.backups.*'), 'badge' => null],
             ],
         ],
     ];

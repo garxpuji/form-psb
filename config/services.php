@@ -73,6 +73,11 @@ return [
         'timezone' => (string) env('GOOGLE_SHEETS_TIMEZONE', 'Asia/Jakarta'),
     ],
 
+    'backup' => [
+        // Written by scripts/backup-form-psb.sh; must match its STATUS_DIR.
+        'status_dir' => rtrim((string) env('BACKUP_STATUS_DIR', '/var/lib/form-psb-backup'), '/'),
+    ],
+
     'ktp_ocr' => [
         'enabled' => filter_var(env('KTP_OCR_ENABLED', false), FILTER_VALIDATE_BOOL),
         'url' => rtrim((string) env('KTP_OCR_URL', 'http://127.0.0.1:8765'), '/'),

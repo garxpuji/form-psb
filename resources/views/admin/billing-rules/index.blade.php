@@ -7,7 +7,7 @@
         <div class="gn-page-head-hero">
             <div class="gn-page-head-row">
                 <x-noc.page-heading group="Integrasi" icon="git-branch" title="Routing Billing Tenant">
-                    Pemetaan tenant billing CI3 berdasarkan Sales, Router provisioning, Status ODP, dan Prefix ODP. Prioritas lebih kecil dievaluasi lebih dulu.
+                    Pemetaan tenant billing CI3 berdasarkan Sales, Router provisioning, Paket, Status ODP, dan Prefix ODP. Prioritas lebih kecil dievaluasi lebih dulu.
                 </x-noc.page-heading>
 
                 <div class="gn-page-head-actions">
@@ -44,8 +44,8 @@
 
             <div class="p-4">
                 <p class="text-xs leading-relaxed text-[#52525B]">
-                    Header CSV: <code class="rounded bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-[#18181B]">tenant_code,sales_code,router_name,odp_status,odp_prefix,priority,is_active,notes</code>.
-                    Gunakan <code class="rounded bg-[#F4F4F5] px-1 py-0.5 font-mono text-[#18181B]">TANPA_SALES</code> untuk non-sales, atau kosongkan untuk wildcard semua sales/router.
+                    Header CSV: <code class="rounded bg-[#F4F4F5] px-1.5 py-0.5 font-mono text-[#18181B]">tenant_code,sales_code,router_name,paket_name,odp_status,odp_prefix,priority,is_active,notes</code>.
+                    Gunakan <code class="rounded bg-[#F4F4F5] px-1 py-0.5 font-mono text-[#18181B]">TANPA_SALES</code> untuk non-sales, atau kosongkan untuk wildcard semua sales/router/paket.
                 </p>
                 <form method="POST" action="{{ route('admin.billing-rules.import') }}" enctype="multipart/form-data" class="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
                     @csrf
@@ -70,7 +70,7 @@
                 <div>
                     <h2 class="text-[13px] font-semibold text-[#18181B]">Simulator routing billing</h2>
                     <p class="mt-0.5 text-xs text-ink-muted">
-                        Uji kombinasi Sales, Router, Status ODP, dan nama/kode ODP untuk memastikan tenant tujuan tepat sebelum live.
+                        Uji kombinasi Sales, Router, Paket, Status ODP, dan nama/kode ODP untuk memastikan tenant tujuan tepat sebelum live.
                     </p>
                 </div>
             </div>
@@ -78,7 +78,7 @@
             <div class="p-4">
                 <form method="GET" action="{{ route('admin.billing-rules.index') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
                     <input type="hidden" name="simulate" value="1">
-                    <div class="lg:col-span-3">
+                    <div class="lg:col-span-2">
                         <label for="sim_sales" class="gn-label">Sales</label>
                         <div class="mt-1">
                             <select id="sim_sales" name="sim_sales" class="gn-select">
@@ -92,7 +92,7 @@
                         </div>
                     </div>
 
-                    <div class="lg:col-span-3">
+                    <div class="lg:col-span-2">
                         <label for="sim_router_id" class="gn-label">Router provisioning</label>
                         <div class="mt-1">
                             <select id="sim_router_id" name="sim_router_id" class="gn-select">
@@ -101,6 +101,18 @@
                                     <option value="{{ $router->id }}" @selected(($simulation['inputs']['sim_router_id'] ?? '') === (string) $router->id)>
                                         {{ $router->nama_router }} ({{ $router->is_pppoe_server ? 'PPPoE' : 'IP' }})
                                     </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <label for="sim_paket_id" class="gn-label">Paket</label>
+                        <div class="mt-1">
+                            <select id="sim_paket_id" name="sim_paket_id" class="gn-select">
+                                <option value="">Tidak Ditentukan</option>
+                                @foreach ($pakets as $paket)
+                                    <option value="{{ $paket->id }}" @selected(($simulation['inputs']['sim_paket_id'] ?? '') === (string) $paket->id)>{{ $paket->nama_paket }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -200,6 +212,18 @@
                                 <option value="">Semua Router (Wildcard)</option>
                                 @foreach ($routers as $router)
                                     <option value="{{ $router->id }}">{{ $router->nama_router }} ({{ $router->is_pppoe_server ? 'PPPoE Server' : $router->ip_host }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="rule_paket_id" class="gn-label">Filter paket</label>
+                        <div class="mt-1">
+                            <select id="rule_paket_id" name="paket_id" class="gn-select">
+                                <option value="">Semua Paket (Wildcard)</option>
+                                @foreach ($pakets as $paket)
+                                    <option value="{{ $paket->id }}">{{ $paket->nama_paket }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -310,7 +334,7 @@
                                 <tr>
                                     <th scope="col">Prio</th>
                                     <th scope="col">Tenant tujuan</th>
-                                    <th scope="col">Sales &amp; router</th>
+                                    <th scope="col">Sales, router &amp; paket</th>
                                     <th scope="col">Status ODP &amp; prefix</th>
                                     <th scope="col" class="text-right">Aksi</th>
                                 </tr>
@@ -333,7 +357,7 @@
                                             @endif
                                         </td>
 
-                                        <td data-label="Sales & router" class="text-xs">
+                                        <td data-label="Sales, router & paket" class="text-xs">
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 <span class="text-ink-muted">Sales:</span>
                                                 @if ($rule->match_tanpa_sales)
@@ -353,6 +377,12 @@
                                                     <span class="font-medium text-[#52525B]">Semua router</span>
                                                 @endif
                                             </div>
+                                            @if ($rule->paket)
+                                                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                                    <span class="text-ink-muted">Paket:</span>
+                                                    <span class="gn-chip gn-chip-success font-mono text-[11px]">{{ $rule->paket->nama_paket }}</span>
+                                                </div>
+                                            @endif
                                         </td>
 
                                         <td data-label="Status ODP & prefix" class="whitespace-nowrap">
@@ -378,6 +408,7 @@
                                                         'billing_tenant_id' => $rule->billing_tenant_id,
                                                         'sales_selector' => $rule->match_tanpa_sales ? 'tanpa_sales' : ($rule->sales_id !== null ? (string) $rule->sales_id : 'any'),
                                                         'router_id' => $rule->router_id !== null ? (string) $rule->router_id : '',
+                                                        'paket_id' => $rule->paket_id !== null ? (string) $rule->paket_id : '',
                                                         'odp_status' => $rule->odp_status,
                                                         'odp_prefix' => $rule->odp_prefix ?? '',
                                                         'priority' => $rule->priority,
@@ -492,6 +523,20 @@
                                 <option value="">Semua Router (Wildcard)</option>
                                 @foreach ($routers as $router)
                                     <option value="{{ $router->id }}">{{ $router->nama_router }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="edit_rule_paket" class="gn-label">Paket</label>
+                            <select
+                                id="edit_rule_paket"
+                                name="paket_id"
+                                x-model="editingRule.paket_id"
+                                class="gn-select mt-1">
+                                <option value="">Semua Paket (Wildcard)</option>
+                                @foreach ($pakets as $paket)
+                                    <option value="{{ $paket->id }}">{{ $paket->nama_paket }}</option>
                                 @endforeach
                             </select>
                         </div>

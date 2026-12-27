@@ -23,7 +23,7 @@ class AuthController extends Controller
     public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('psb.create');
+            return redirect()->route(Auth::user()->homeRoute());
         }
 
         return view('auth.login');
@@ -64,15 +64,20 @@ class AuthController extends Controller
 
         RateLimiter::clear($request->throttleKey());
 
-        // Default remember-me ON for field technicians on mobile, opt-in only for NOC Administrators.
+        // Default remember-me ON for field technicians on mobile, opt-in only for admin panel accounts.
         $remember = $request->has('remember')
             ? $request->boolean('remember')
-            : ! $existingUser->isAdmin();
+            : ! $existingUser->canAccessPanel();
 
         Auth::login($existingUser, $remember);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('psb.create'));
+        // The intended URL is often the PSB form, which would reject this role right after login.
+        if (! $existingUser->canOpenPsbForm()) {
+            $request->session()->forget('url.intended');
+        }
+
+        return redirect()->intended(route($existingUser->homeRoute()));
     }
 
     public function logout(Request $request): RedirectResponse

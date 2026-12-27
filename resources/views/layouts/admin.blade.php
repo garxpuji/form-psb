@@ -28,6 +28,9 @@
     @php
     $failedOrderCount = (isset($stats) && is_array($stats) && isset($stats['failed'])) ? (int) $stats['failed'] : 0;
 
+    $authUser = auth()->user();
+    $canOpenPsbForm = $authUser?->canOpenPsbForm() ?? false;
+
     $navGroups = [
         [
             'label' => 'Operasional',
@@ -56,16 +59,18 @@
                 ['route' => 'admin.telegram-groups.index', 'label' => 'Telegram', 'icon' => 'send', 'active' => request()->routeIs('admin.telegram-groups.*'), 'badge' => null],
             ],
         ],
-        [
+    ];
+
+    if ($authUser?->isAdmin()) {
+        $navGroups[] = [
             'label' => 'Sistem',
             'items' => [
                 ['route' => 'admin.users.index', 'label' => 'Pengguna', 'icon' => 'users', 'active' => request()->routeIs('admin.users.*'), 'badge' => null],
                 ['route' => 'admin.backups.index', 'label' => 'Backup', 'icon' => 'copy', 'active' => request()->routeIs('admin.backups.*'), 'badge' => null],
             ],
-        ],
-    ];
+        ];
+    }
 
-    $authUser = auth()->user();
     $adminInitials = collect(preg_split('/\s+/', trim((string) ($authUser?->name ?? 'AD'))) ?: [])
         ->filter()
         ->take(2)
@@ -96,11 +101,13 @@
                 </a>
             </div>
 
+            @if ($canOpenPsbForm)
             <a
                 href="{{ route('psb.create') }}"
                 class="inline-flex min-h-[44px] shrink-0 items-center rounded-md border border-[#3A3D49] bg-[#2A2C35] px-3 text-xs font-medium text-[#FAFAFA] transition hover:bg-[#343744]">
                 Form PSB
             </a>
+            @endif
         </header>
 
         {{-- Mobile Slide-In Navigation Drawer (always full labels) --}}
@@ -173,7 +180,7 @@
                             </span>
                             <div class="min-w-0">
                                 <div class="truncate text-[13px] font-medium text-[#F4F4F5]">{{ $authUser?->name }}</div>
-                                <div class="font-mono text-xs text-[#9A9CA6]">{{ strtoupper((string) ($authUser?->role ?? 'ADMIN')) }}</div>
+                                <div class="font-mono text-xs text-[#9A9CA6]">{{ $authUser?->roleLabel() ?? 'ADMIN' }}</div>
                             </div>
                         </div>
                         <form method="POST" action="{{ route('logout') }}">
@@ -265,6 +272,7 @@
             </div>
 
             <div class="border-t border-[#2F313B]">
+                @if ($canOpenPsbForm)
                 {{-- Quick switch to technician PSB form --}}
                 <div class="border-b border-[#2F313B]/70 px-2.5 py-2">
                     <a
@@ -278,21 +286,22 @@
                         <span class="noc-nav-label truncate whitespace-nowrap">Form PSB</span>
                     </a>
                 </div>
+                @endif
 
                 <div class="noc-sidebar-foot flex items-center justify-between gap-2 p-3">
                     <div
                         class="noc-account flex min-w-0 items-center gap-2.5"
                         tabindex="0"
-                        @mouseenter="showRailTip($event, @js(($authUser?->name ?? 'Admin NOC') . ' · ' . strtoupper((string) ($authUser?->role ?? 'ADMIN'))))"
+                        @mouseenter="showRailTip($event, @js(($authUser?->name ?? 'Admin NOC') . ' · ' . ($authUser?->roleLabel() ?? 'ADMIN')))"
                         @mouseleave="hideRailTip()"
-                        @focus="showRailTip($event, @js(($authUser?->name ?? 'Admin NOC') . ' · ' . strtoupper((string) ($authUser?->role ?? 'ADMIN'))))"
+                        @focus="showRailTip($event, @js(($authUser?->name ?? 'Admin NOC') . ' · ' . ($authUser?->roleLabel() ?? 'ADMIN')))"
                         @blur="hideRailTip()">
                         <span class="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md bg-[#313340] text-xs font-semibold text-[#F4F4F5]">
                             {{ $adminInitials }}
                         </span>
                         <div class="noc-account-text min-w-0 overflow-hidden">
                             <div class="truncate whitespace-nowrap text-[13px] font-medium text-[#F4F4F5]">{{ $authUser?->name }}</div>
-                            <div class="whitespace-nowrap font-mono text-xs leading-tight text-[#9A9CA6]">{{ strtoupper((string) ($authUser?->role ?? 'ADMIN')) }}</div>
+                            <div class="whitespace-nowrap font-mono text-xs leading-tight text-[#9A9CA6]">{{ $authUser?->roleLabel() ?? 'ADMIN' }}</div>
                         </div>
                     </div>
 

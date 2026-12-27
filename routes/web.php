@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return Auth::check()
-        ? redirect()->route('psb.create')
+        ? redirect()->route(Auth::user()->homeRoute())
         : redirect()->route('login');
 });
 
@@ -38,20 +38,22 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware(['auth', 'active'])->group(function (): void {
-    Route::get('/psb/create', [PsbOrderController::class, 'create'])->name('psb.create');
-    Route::post('/psb/scan-ktp', [PsbOrderController::class, 'scanKtp'])
-        ->middleware('throttle:20,1')
-        ->name('psb.scan-ktp');
-    Route::post('/psb/scan-ont', [PsbOrderController::class, 'scanOnt'])
-        ->middleware('throttle:20,1')
-        ->name('psb.scan-ont');
-    Route::post('/psb', [PsbOrderController::class, 'store'])
-        ->middleware('throttle:psb-submit')
-        ->name('psb.store');
+    Route::middleware('psb.form')->group(function (): void {
+        Route::get('/psb/create', [PsbOrderController::class, 'create'])->name('psb.create');
+        Route::post('/psb/scan-ktp', [PsbOrderController::class, 'scanKtp'])
+            ->middleware('throttle:20,1')
+            ->name('psb.scan-ktp');
+        Route::post('/psb/scan-ont', [PsbOrderController::class, 'scanOnt'])
+            ->middleware('throttle:20,1')
+            ->name('psb.scan-ont');
+        Route::post('/psb', [PsbOrderController::class, 'store'])
+            ->middleware('throttle:psb-submit')
+            ->name('psb.store');
+    });
 
     Route::prefix('admin')
         ->name('admin.')
-        ->middleware('admin')
+        ->middleware('panel')
         ->group(function (): void {
             Route::get('/', fn () => redirect()->route('admin.dashboard'));
             Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -99,9 +101,6 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                 ->name('billing-rules.import');
             Route::resource('billing-rules', BillingRoutingRuleController::class)->only(['index', 'store', 'update', 'destroy']);
 
-            Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
-            Route::post('/backups', [BackupController::class, 'store'])->name('backups.store');
-
             Route::get('/billing-packages', [BillingPackageMapController::class, 'index'])->name('billing-packages.index');
             Route::put('/billing-packages', [BillingPackageMapController::class, 'update'])->name('billing-packages.update');
 
@@ -114,6 +113,12 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
             Route::resource('pakets', PaketController::class)->only(['index', 'store', 'update', 'destroy']);
             Route::resource('telegram-groups', TelegramGroupController::class)->only(['index', 'store', 'update', 'destroy']);
-            Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+
+            // Admin NOC only; Admin PSB is rejected here.
+            Route::middleware('admin')->group(function (): void {
+                Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
+                Route::post('/backups', [BackupController::class, 'store'])->name('backups.store');
+                Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+            });
         });
 });

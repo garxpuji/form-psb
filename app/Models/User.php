@@ -16,6 +16,13 @@ class User extends Authenticatable
     use Notifiable;
 
     /**
+     * Roles that may open the admin panel.
+     *
+     * @var list<string>
+     */
+    public const PANEL_ROLES = ['admin', 'admin_psb'];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -59,6 +66,38 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    /**
+     * Determine whether the user may open the admin panel (users and backups stay admin only).
+     */
+    public function canAccessPanel(): bool
+    {
+        return in_array($this->role, self::PANEL_ROLES, true);
+    }
+
+    /**
+     * Determine whether the user may open and submit the PSB form.
+     */
+    public function canOpenPsbForm(): bool
+    {
+        return $this->role !== 'admin_psb';
+    }
+
+    /**
+     * Route name of the first page shown to this user after login.
+     */
+    public function homeRoute(): string
+    {
+        return $this->canOpenPsbForm() ? 'psb.create' : 'admin.dashboard';
+    }
+
+    /**
+     * Role name as displayed in the interface.
+     */
+    public function roleLabel(): string
+    {
+        return strtoupper(str_replace('_', ' ', (string) $this->role));
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureAdminRole;
+use App\Http\Middleware\EnsurePanelAccess;
+use App\Http\Middleware\EnsurePsbFormAccess;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustProxies;
 use Illuminate\Foundation\Application;
@@ -29,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureActiveUser::class,
             'admin' => EnsureAdminRole::class,
+            'panel' => EnsurePanelAccess::class,
+            'psb.form' => EnsurePsbFormAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

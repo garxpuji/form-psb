@@ -7,7 +7,7 @@
         <div class="gn-page-head-hero">
             <div class="gn-page-head-row">
                 <x-noc.page-heading group="Sistem" icon="users" title="Manajemen pengguna">
-                    Atur akun teknisi, umum, dan admin NOC. Jika grup Telegram dikosongkan, laporan dikirim ke <code class="gn-hero-code">ALL TEAM PSB</code> bertanda <code class="gn-hero-code">[NON-TIM PSB]</code>.
+                    Atur akun teknisi, umum, admin PSB, dan admin NOC. Jika grup Telegram dikosongkan, laporan dikirim ke <code class="gn-hero-code">ALL TEAM PSB</code> bertanda <code class="gn-hero-code">[NON-TIM PSB]</code>.
                 </x-noc.page-heading>
             </div>
         </div>
@@ -54,8 +54,8 @@
                             name="password"
                             required
                             autocomplete="new-password"
-                            :minlength="createRole === 'admin' ? 12 : 8"
-                            :placeholder="createRole === 'admin' ? 'Min. 12 krktr' : 'Min. 8 krktr'"
+                            :minlength="['admin', 'admin_psb'].includes(createRole) ? 12 : 8"
+                            :placeholder="['admin', 'admin_psb'].includes(createRole) ? 'Min. 12 krktr' : 'Min. 8 krktr'"
                             class="gn-input mt-1">
                     </div>
                 </div>
@@ -66,6 +66,7 @@
                         <select id="user_role" name="role" x-model="createRole" class="gn-select">
                             <option value="teknisi">Teknisi PSB (Min. 8 karakter)</option>
                             <option value="umum">Umum / Maintenance (Min. 8 karakter)</option>
+                            <option value="admin_psb">Admin PSB (Min. 12 karakter)</option>
                             <option value="admin">Admin / NOC (Min. 12 karakter)</option>
                         </select>
                     </div>
@@ -135,6 +136,8 @@
                                 <td data-label="Role" class="whitespace-nowrap">
                                     @if ($u->role === 'admin')
                                         <span class="gn-chip gn-chip-brand font-mono">ADMIN</span>
+                                    @elseif ($u->role === 'admin_psb')
+                                        <span class="gn-chip gn-chip-brand font-mono">ADMIN PSB</span>
                                     @elseif ($u->role === 'teknisi')
                                         <span class="gn-chip gn-chip-success font-mono">TEKNISI</span>
                                     @else
@@ -262,7 +265,7 @@
                             <label
                                 for="edit_user_password"
                                 class="gn-label"
-                                x-text="editingUser.role === 'admin' ? 'Password baru (min. 12 karakter, kosongkan jika tetap)' : 'Password baru (min. 8 karakter, kosongkan jika tetap)'">
+                                x-text="['admin', 'admin_psb'].includes(editingUser.role) ? 'Password baru (min. 12 karakter, kosongkan jika tetap)' : 'Password baru (min. 8 karakter, kosongkan jika tetap)'">
                                 Password baru
                             </label>
                             <input
@@ -283,6 +286,7 @@
                                 class="gn-select mt-1">
                                 <option value="teknisi">Teknisi PSB</option>
                                 <option value="umum">Umum / Maintenance</option>
+                                <option value="admin_psb">Admin PSB</option>
                                 <option value="admin">Admin / NOC</option>
                             </select>
                         </div>

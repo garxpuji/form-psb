@@ -32,6 +32,7 @@ class BillingTenantResolver
             odpStatus: $odpStatus,
             odpName: $order->odp_label ?: $order->odp?->nama_odp,
             odpCode: $order->odp?->kode_odp,
+            paketId: $order->paket_id,
         );
     }
 
@@ -44,9 +45,10 @@ class BillingTenantResolver
         string $odpStatus,
         ?string $odpName = null,
         ?string $odpCode = null,
+        ?int $paketId = null,
     ): ?BillingRoutingRule {
         $rules = BillingRoutingRule::query()
-            ->with(['tenant', 'sales', 'router'])
+            ->with(['tenant', 'sales', 'router', 'paket'])
             ->where('is_active', true)
             ->whereHas('tenant', fn ($query) => $query->where('is_active', true))
             ->get();
@@ -59,7 +61,8 @@ class BillingTenantResolver
             $routerId,
             $odpStatus,
             $normalizedOdpName,
-            $normalizedOdpCode
+            $normalizedOdpCode,
+            $paketId
         ): bool {
             // 1. Sales dimension
             if ($rule->match_tanpa_sales) {
@@ -89,6 +92,11 @@ class BillingTenantResolver
                 if (! $matchesName && ! $matchesCode) {
                     return false;
                 }
+            }
+
+            // 5. Paket dimension
+            if ($rule->paket_id !== null && $rule->paket_id !== $paketId) {
+                return false;
             }
 
             return true;
@@ -147,7 +155,7 @@ class BillingTenantResolver
             $order->update([
                 'billing_tenant_id' => null,
                 'billing_status' => PsbOrder::BILLING_STATUS_UNMATCHED,
-                'billing_error_log' => 'Tidak ada rule routing billing yang cocok untuk kombinasi Sales, Router, dan Status ODP ini.',
+                'billing_error_log' => 'Tidak ada rule routing billing yang cocok untuk kombinasi Sales, Router, Paket, dan Status ODP ini.',
             ]);
 
             return false;

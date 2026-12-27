@@ -43,12 +43,18 @@ class BillingRoutingRuleRequest extends FormRequest
             $routerId = null;
         }
 
+        $paketId = $this->input('paket_id');
+        if ($paketId === '' || $paketId === 'any') {
+            $paketId = null;
+        }
+
         $prefix = trim((string) $this->input('odp_prefix', ''));
 
         $this->merge([
             'sales_id' => $salesId,
             'match_tanpa_sales' => $matchTanpaSales,
             'router_id' => $routerId,
+            'paket_id' => $paketId,
             'odp_prefix' => $prefix !== '' ? strtoupper($prefix) : null,
             'priority' => $this->filled('priority') ? (int) $this->input('priority') : 100,
             'is_active' => $this->boolean('is_active'),
@@ -66,6 +72,7 @@ class BillingRoutingRuleRequest extends FormRequest
             'sales_id' => ['nullable', 'integer', 'exists:sales,id'],
             'match_tanpa_sales' => ['required', 'boolean'],
             'router_id' => ['nullable', 'integer', 'exists:routers,id'],
+            'paket_id' => ['nullable', 'integer', 'exists:pakets,id'],
             'odp_status' => [
                 'required',
                 'string',

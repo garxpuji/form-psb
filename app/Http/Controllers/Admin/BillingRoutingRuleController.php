@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BillingRoutingRuleRequest;
 use App\Models\BillingRoutingRule;
 use App\Models\BillingTenant;
+use App\Models\Paket;
 use App\Models\Router;
 use App\Models\Sale;
 use App\Services\BillingTenantResolver;
@@ -24,7 +25,7 @@ class BillingRoutingRuleController extends Controller
         $tenantFilter = trim((string) $request->query('billing_tenant_id', ''));
 
         $rulesQuery = BillingRoutingRule::query()
-            ->with(['tenant', 'sales', 'router'])
+            ->with(['tenant', 'sales', 'router', 'paket'])
             ->orderBy('priority')
             ->orderBy('id');
 
@@ -36,6 +37,7 @@ class BillingRoutingRuleController extends Controller
         $tenants = BillingTenant::query()->orderBy('code')->get();
         $salesList = Sale::query()->orderBy('kode_sales_ip')->get();
         $routers = Router::query()->orderByDesc('is_pppoe_server')->orderBy('nama_router')->get();
+        $pakets = Paket::query()->orderBy('id')->get();
 
         $simulation = null;
         if ($request->boolean('simulate')) {
@@ -54,12 +56,16 @@ class BillingRoutingRuleController extends Controller
 
             $simOdpName = trim((string) $request->query('sim_odp_name', ''));
 
+            $simPaketRaw = trim((string) $request->query('sim_paket_id', ''));
+            $simPaketId = is_numeric($simPaketRaw) ? (int) $simPaketRaw : null;
+
             $matchedRule = $resolver->simulate(
                 salesId: $simSalesId,
                 routerId: $simRouterId,
                 odpStatus: $simOdpStatus,
                 odpName: $simOdpName !== '' ? $simOdpName : null,
                 odpCode: $simOdpName !== '' ? $simOdpName : null,
+                paketId: $simPaketId,
             );
 
             $simulation = [
@@ -68,6 +74,7 @@ class BillingRoutingRuleController extends Controller
                     'sim_router_id' => $simRouterRaw,
                     'sim_odp_status' => $simOdpStatus,
                     'sim_odp_name' => $simOdpName,
+                    'sim_paket_id' => $simPaketRaw,
                 ],
                 'matched' => $matchedRule,
             ];
@@ -78,6 +85,7 @@ class BillingRoutingRuleController extends Controller
             'tenants' => $tenants,
             'salesList' => $salesList,
             'routers' => $routers,
+            'pakets' => $pakets,
             'tenantFilter' => $tenantFilter,
             'simulation' => $simulation,
         ]);
@@ -112,7 +120,7 @@ class BillingRoutingRuleController extends Controller
 
     /**
      * Bulk import routing rules from CSV.
-     * Expected header: tenant_code,sales_code,router_name,odp_status,odp_prefix,priority,is_active,notes
+     * Expected header: tenant_code,sales_code,router_name,paket_name,odp_status,odp_prefix,priority,is_active,notes
      */
     public function importCsv(Request $request): RedirectResponse
     {
@@ -133,6 +141,7 @@ class BillingRoutingRuleController extends Controller
         $tenantsByCode = BillingTenant::query()->get()->keyBy(static fn (BillingTenant $t) => strtolower($t->code));
         $salesAll = Sale::query()->get();
         $routersAll = Router::query()->get();
+        $paketsAll = Paket::query()->get();
 
         $created = 0;
         $updated = 0;
@@ -155,7 +164,7 @@ class BillingRoutingRuleController extends Controller
             if (! isset($colIndex['tenant_code'])) {
                 return back()->with(
                     'error',
-                    'Header CSV wajib memuat kolom tenant_code. Format: tenant_code,sales_code,router_name,odp_status,odp_prefix,priority,is_active,notes'
+                    'Header CSV wajib memuat kolom tenant_code. Format: tenant_code,sales_code,router_name,paket_name,odp_status,odp_prefix,priority,is_active,notes'
                 );
             }
 
@@ -212,6 +221,18 @@ class BillingRoutingRuleController extends Controller
                     $routerId = $matchedRouter->id;
                 }
 
+                $paketName = $get('paket_name');
+                $paketId = null;
+                if ($paketName !== '' && ! in_array(strtoupper($paketName), ['ANY', '*'], true)) {
+                    $matchedPaket = $paketsAll->first(static fn (Paket $p): bool => strcasecmp(trim($p->nama_paket), $paketName) === 0);
+                    if ($matchedPaket === null) {
+                        $errors[] = "Baris {$rowNum}: paket '{$paketName}' tidak ditemukan.";
+
+                        continue;
+                    }
+                    $paketId = $matchedPaket->id;
+                }
+
                 $odpStatus = strtolower($get('odp_status', 'any'));
                 if ($odpStatus === '' || $odpStatus === '*') {
                     $odpStatus = BillingRoutingRule::ODP_STATUS_ANY;
@@ -247,6 +268,11 @@ class BillingRoutingRuleController extends Controller
                         static fn ($q) => $q->where('router_id', $routerId)
                     )
                     ->when(
+                        $paketId === null,
+                        static fn ($q) => $q->whereNull('paket_id'),
+                        static fn ($q) => $q->where('paket_id', $paketId)
+                    )
+                    ->when(
                         $odpPrefix === '',
                         static fn ($q) => $q->whereNull('odp_prefix'),
                         static fn ($q) => $q->where('odp_prefix', $odpPrefix)
@@ -266,6 +292,7 @@ class BillingRoutingRuleController extends Controller
                         'sales_id' => $salesId,
                         'match_tanpa_sales' => $matchTanpaSales,
                         'router_id' => $routerId,
+                        'paket_id' => $paketId,
                         'odp_status' => $odpStatus,
                         'odp_prefix' => $odpPrefix !== '' ? $odpPrefix : null,
                         'priority' => $priority,

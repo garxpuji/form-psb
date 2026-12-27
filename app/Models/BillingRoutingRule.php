@@ -26,6 +26,7 @@ class BillingRoutingRule extends Model
         'sales_id',
         'match_tanpa_sales',
         'router_id',
+        'paket_id',
         'odp_status',
         'odp_prefix',
         'priority',
@@ -43,6 +44,7 @@ class BillingRoutingRule extends Model
             'sales_id' => 'integer',
             'match_tanpa_sales' => 'boolean',
             'router_id' => 'integer',
+            'paket_id' => 'integer',
             'priority' => 'integer',
             'is_active' => 'boolean',
         ];
@@ -72,6 +74,16 @@ class BillingRoutingRule extends Model
         return $this->belongsTo(Router::class, 'router_id');
     }
 
+    /**
+     * Paket filter (null = every paket).
+     *
+     * @return BelongsTo<Paket, $this>
+     */
+    public function paket(): BelongsTo
+    {
+        return $this->belongsTo(Paket::class, 'paket_id');
+    }
+
     public function specificityScore(): int
     {
         $score = 0;
@@ -81,6 +93,10 @@ class BillingRoutingRule extends Model
         }
 
         if ($this->router_id !== null) {
+            $score += 40;
+        }
+
+        if ($this->paket_id !== null) {
             $score += 40;
         }
 

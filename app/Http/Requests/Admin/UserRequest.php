@@ -42,7 +42,7 @@ class UserRequest extends FormRequest
         $routeUser = $this->route('user');
         $ignoreId = $routeUser instanceof User ? $routeUser->id : $routeUser;
         $isCreating = $this->isMethod('POST');
-        $minPasswordLength = $this->input('role') === 'admin' ? 12 : 8;
+        $minPasswordLength = in_array($this->input('role'), User::PANEL_ROLES, true) ? 12 : 8;
 
         return [
             'name' => ['required', 'string', 'max:150'],
@@ -53,7 +53,7 @@ class UserRequest extends FormRequest
                 Rule::unique('users', 'username')->ignore($ignoreId),
             ],
             'password' => [$isCreating ? 'required' : 'nullable', 'string', "min:{$minPasswordLength}", 'max:255'],
-            'role' => ['required', Rule::in(['admin', 'teknisi', 'umum'])],
+            'role' => ['required', Rule::in(['admin', 'admin_psb', 'teknisi', 'umum'])],
             'telegram_group_id' => ['nullable', 'integer', 'exists:telegram_groups,id'],
             'is_active' => ['required', 'boolean'],
         ];
@@ -64,7 +64,7 @@ class UserRequest extends FormRequest
      */
     public function messages(): array
     {
-        $minPasswordLength = $this->input('role') === 'admin' ? 12 : 8;
+        $minPasswordLength = in_array($this->input('role'), User::PANEL_ROLES, true) ? 12 : 8;
 
         return [
             'password.min' => "Password minimal terdiri dari {$minPasswordLength} karakter.",

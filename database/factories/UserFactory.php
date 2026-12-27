@@ -46,4 +46,14 @@ class UserFactory extends Factory
             'role' => 'admin',
         ]);
     }
+
+    /**
+     * Indicate that the user is a PSB administrator (panel access without the PSB form).
+     */
+    public function adminPsb(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => 'admin_psb',
+        ]);
+    }
 }

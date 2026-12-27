@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class OrderPhotoController extends Controller
 {
     /**
-     * Stream a private PSB installation photo (including customer KTP) strictly to authenticated NOC admins.
+     * Stream a private PSB installation photo (including customer KTP) strictly to authenticated admin panel users.
      */
     public function __invoke(PsbOrder $order, string $field): StreamedResponse
     {

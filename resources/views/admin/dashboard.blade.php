@@ -24,10 +24,12 @@
                 </x-noc.page-heading>
 
                 <div class="gn-page-head-actions">
+                    @if (auth()->user()->canOpenPsbForm())
                     <a href="{{ route('psb.create') }}" class="gn-btn gn-btn-hero-secondary">
                         <x-gn-icon name="external-link" class="h-[15px] w-[15px]" />
                         <span>Form PSB</span>
                     </a>
+                    @endif
 
                     <form method="POST" action="{{ route('admin.slots.sync') }}">
                         @csrf
@@ -389,8 +391,13 @@
                                 Tidak ada log pemasangan yang cocok
                             </div>
                             <p class="mt-1 text-[13px] text-ink-muted">
+                                @if (auth()->user()->canOpenPsbForm())
                                 Ubah kata kunci pencarian, reset filter, atau tambah pemasangan melalui formulir teknisi.
+                                @else
+                                Ubah kata kunci pencarian atau reset filter.
+                                @endif
                             </p>
+                            @if (auth()->user()->canOpenPsbForm())
                             <div class="mt-4">
                                 <a
                                     href="{{ route('psb.create') }}"
@@ -398,6 +405,7 @@
                                     Buka Form PSB
                                 </a>
                             </div>
+                            @endif
                         </td>
                     </tr>
                     @endforelse

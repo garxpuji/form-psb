@@ -10,6 +10,7 @@ use App\Models\Router;
 use App\Models\RouterIpSlot;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use RouterOS\Client;
 use RouterOS\Config;
@@ -24,6 +25,11 @@ class MikrotikProvisionerService
      * Values published in this public repository, so they must never reach a production router.
      */
     private const EXAMPLE_PPPOE_PASSWORDS = ['123456', 'GANTI_PASSWORD_PPPOE'];
+
+    /**
+     * A PPPoE number further than this above the last known one is treated as a typo on the router.
+     */
+    private const MAX_PPPOE_SEQ_JUMP = 1000;
 
     /**
      * @var array{router_id: int, queue_name: ?string}|null
@@ -210,6 +216,8 @@ class MikrotikProvisionerService
             $secrets = $this->queryAndRead($client, $secretsQuery);
 
             $prefix = "{$odp->kode_odp}_01_";
+            // ODPs with the same code share one number range, so the highest last_seq among them is the reference.
+            $knownSeq = (int) Odp::where('kode_odp', $odp->kode_odp)->max('last_seq');
             $mikrotikMaxSeq = 0;
 
             foreach ($secrets as $secret) {
@@ -225,13 +233,25 @@ class MikrotikProvisionerService
                 $segments = explode('_', $secretName);
                 if (isset($segments[3]) && is_numeric($segments[3])) {
                     $seqVal = (int) $segments[3];
+
+                    // Without a last_seq there is nothing to compare with, so every number counts.
+                    if ($knownSeq > 0 && $seqVal > $knownSeq + self::MAX_PPPOE_SEQ_JUMP) {
+                        Log::warning('Nomor PPPoE di MikroTik diabaikan karena lompat terlalu jauh dari last seq.', [
+                            'odp' => $odp->nama_odp,
+                            'last_seq' => $knownSeq,
+                            'nomor_diabaikan' => $seqVal,
+                        ]);
+
+                        continue;
+                    }
+
                     if ($seqVal > $mikrotikMaxSeq) {
                         $mikrotikMaxSeq = $seqVal;
                     }
                 }
             }
 
-            $nextSeq = max($mikrotikMaxSeq, (int) $odp->last_seq) + 1;
+            $nextSeq = max($mikrotikMaxSeq, $knownSeq) + 1;
             $paddedSeq = str_pad((string) $nextSeq, 5, '0', STR_PAD_LEFT);
 
             $cleanCustomerName = $this->cleanCustomerNameForPppoe($order->nama_pelanggan);

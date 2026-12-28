@@ -880,7 +880,12 @@ class PsbProvisioningTest extends TestCase
         $provisioner = new MikrotikProvisionerService;
         $this->assertSame('ASTONI NURHAID', $provisioner->cleanCustomerNameForQueue('Astoni / Nurhaid'));
         $this->assertSame('PELANGGAN', $provisioner->cleanCustomerNameForQueue('---'));
+        $this->assertSame('MOH. AHMAD FAUZI', $provisioner->cleanCustomerNameForQueue('MOH.AHMAD FAUZI'));
+        $this->assertSame('MOH. AHMAD FAUZI', $provisioner->cleanCustomerNameForQueue('Moh. Ahmad  Fauzi.'));
+        $this->assertSame('PELANGGAN', $provisioner->cleanCustomerNameForQueue('...'));
         $this->assertSame('ASTONI_NURHAID', $provisioner->cleanCustomerNameForPppoe('Astoni / Nurhaid'));
+        $this->assertSame('MOH_AHMAD_FAUZI', $provisioner->cleanCustomerNameForPppoe('MOH.AHMAD FAUZI'));
+        $this->assertSame('MOH_AHMAD_FAUZI', $provisioner->cleanCustomerNameForPppoe('MOH. AHMAD FAUZI'));
     }
 
     public function test_odp_group_and_detail_formatting_and_validation(): void

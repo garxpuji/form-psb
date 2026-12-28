@@ -505,7 +505,7 @@ class MikrotikProvisionerService
 
     public function cleanCustomerNameForPppoe(string $rawName): string
     {
-        $alnumSpaces = (string) preg_replace('/[^A-Za-z0-9 ]/', '', $rawName);
+        $alnumSpaces = (string) preg_replace('/[^A-Za-z0-9 ]/', '', str_replace('.', ' ', $rawName));
         $normalized = (string) preg_replace('/\s+/', '_', trim($alnumSpaces));
 
         return $normalized !== '' ? strtoupper($normalized) : 'PELANGGAN';
@@ -513,8 +513,10 @@ class MikrotikProvisionerService
 
     public function cleanCustomerNameForQueue(string $rawName): string
     {
-        $alnumSpaces = (string) preg_replace('/[^A-Za-z0-9 ]/', '', $rawName);
-        $normalized = (string) preg_replace('/\s+/', ' ', trim($alnumSpaces));
+        // Dots stay and always end a word, so "MOH.AHMAD" becomes "MOH. AHMAD".
+        $allowedChars = (string) preg_replace('/[^A-Za-z0-9. ]/', '', $rawName);
+        $spacedDots = (string) preg_replace('/\s*\.[\s.]*/', '. ', $allowedChars);
+        $normalized = trim((string) preg_replace('/\s+/', ' ', $spacedDots), ' .');
 
         return $normalized !== '' ? strtoupper($normalized) : 'PELANGGAN';
     }

@@ -229,7 +229,9 @@ class Psb_sync extends CI_Controller
 
         $defaultStatus = (string) $this->_cfg('psb_webhook_default_status', 'Aktif');
         $typePayment = (int) $this->_cfg('psb_webhook_default_type_payment', 0);
-        $monthDueDate = (int) $this->_cfg('psb_webhook_default_month_due_date', 0);
+        $monthDueDate = isset($billingSchedule['month_due_date'])
+            ? (int) $billingSchedule['month_due_date']
+            : (int) $this->_cfg('psb_webhook_default_month_due_date', 0);
         $autoIsolir = (int) $this->_cfg('psb_webhook_default_auto_isolir', 1);
         $actionIsolir = (int) $this->_cfg('psb_webhook_default_action', 1);
         $ppnFlag = (int) $this->_cfg('psb_webhook_default_ppn', 0);
@@ -505,9 +507,10 @@ class Psb_sync extends CI_Controller
     /**
      * Hitung due_date (1..28) dan max_due_isolir sesuai kebijakan:
      * jatuh tempo sehari sebelum tanggal pemasangan, isolir tepat di tanggal pemasangan.
+     * Pasang tanggal 29-31 jatuh tempo tanggal 1 bulan setelah periode tagihan, isolir tanggal 2.
      *
      * @param string $installedAt Format YYYY-MM-DD
-     * @return array{due_date: int, max_due_isolir: int}
+     * @return array{due_date: int, max_due_isolir: int, month_due_date?: int}
      */
     private function _compute_due_and_isolir($installedAt)
     {
@@ -545,8 +548,17 @@ class Psb_sync extends CI_Controller
             );
         }
 
+        if ($installDay > 28) {
+            // Tanpa month_due_date=1, tagihan pertama sudah jatuh tempo 1-3 hari setelah pemasangan
+            return array(
+                'due_date' => 1,
+                'max_due_isolir' => 1,
+                'month_due_date' => 1,
+            );
+        }
+
         return array(
-            'due_date' => min($installDay - 1, 28),
+            'due_date' => $installDay - 1,
             'max_due_isolir' => 1,
         );
     }

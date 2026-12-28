@@ -62,7 +62,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
 | - c_status = 'Aktif' (pelanggan langsung aktif)
 | - create_initial_bill = false (tagihan dibuat otomatis oleh cron bulanan)
 | - due_date = 'day_before_install' -> jatuh tempo H-1 pemasangan,
-|   isolir tepat di tanggal pemasangan (max_due_isolir = 1)
+|   isolir tepat di tanggal pemasangan (max_due_isolir = 1).
+|   Pasang tanggal 29-31 jatuh tempo tanggal 1 bulan berikutnya, isolir tanggal 2
 */
 $config['psb_webhook_enabled'] = true;
 $config['psb_webhook_tenant_code'] = '{tenant_code}';

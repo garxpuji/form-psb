@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PsbOrder extends Model
@@ -292,6 +293,24 @@ class PsbOrder extends Model
     public function ipSlot(): HasOne
     {
         return $this->hasOne(RouterIpSlot::class, 'psb_order_id');
+    }
+
+    /**
+     * ONT swaps recorded after the order was submitted.
+     *
+     * @return HasMany<OntReplacement, $this>
+     */
+    public function ontReplacements(): HasMany
+    {
+        return $this->hasMany(OntReplacement::class);
+    }
+
+    /**
+     * @return HasOne<OntReplacement, $this>
+     */
+    public function latestOntReplacement(): HasOne
+    {
+        return $this->hasOne(OntReplacement::class)->latestOfMany();
     }
 
     /**

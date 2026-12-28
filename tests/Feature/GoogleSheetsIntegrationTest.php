@@ -327,6 +327,64 @@ class GoogleSheetsIntegrationTest extends TestCase
         $this->assertSame("'ODP U'!A2:W2", $order->gsheet_row_range);
     }
 
+    public function test_replaced_ont_updates_only_the_ont_cells_of_the_existing_row(): void
+    {
+        $odp = Odp::where('nama_odp', 'U')->firstOrFail();
+        $order = $this->createSampleOrder($odp, 'pppoe', '12_01_17_00770_GANTI', 'HWTC00000002');
+        $order->ontReplacements()->create([
+            'old_identifier' => 'HWTC00000001',
+            'new_identifier' => 'HWTC00000002',
+            'new_brand' => 'ZTE F609',
+            'new_signal_ont' => '-18.4 dBm',
+            'new_photo' => 'psb-photos/1.jpg',
+        ]);
+        $written = [];
+
+        Http::fake(function ($request) use ($order, &$written) {
+            $url = rawurldecode($request->url());
+
+            if (str_contains($url, 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'fake-access-token', 'expires_in' => 3600], 200);
+            }
+
+            if ($request->method() === 'GET' && str_contains($url, 'fields=')) {
+                return Http::response([
+                    'properties' => ['locale' => 'in_ID'],
+                    'sheets' => [
+                        ['properties' => ['sheetId' => 1, 'title' => 'ALL_PSB']],
+                        ['properties' => ['sheetId' => 2, 'title' => 'REKAP_SALES']],
+                        ['properties' => ['sheetId' => 3, 'title' => 'ODP U']],
+                        ['properties' => ['sheetId' => 4, 'title' => 'DATA_PER_TANGGAL']],
+                    ],
+                ], 200);
+            }
+
+            if ($request->method() === 'GET' && str_contains($url, '/values/')) {
+                return Http::response(['values' => [['Order ID'], ['PSB #0'], ["PSB #{$order->id}"]]], 200);
+            }
+
+            if ($request->method() === 'PUT') {
+                $written[explode('?', explode('/values/', $url)[1])[0]] = $request->data()['values'];
+
+                return Http::response([], 200);
+            }
+
+            return Http::response([], 404);
+        });
+
+        (new SyncPsbOrderToGoogleSheetJob($order->id))->handle(app(GoogleSheetsClient::class));
+
+        $device = [['HWTC00000002', '-', 'ZTE F609']];
+        $signal = [['-18.4 dBm']];
+        $this->assertSame([
+            "'ALL_PSB'!N3:P3" => $device,
+            "'ALL_PSB'!S3" => $signal,
+            "'ODP U'!N3:P3" => $device,
+            "'ODP U'!S3" => $signal,
+        ], $written);
+        $this->assertSame(PsbOrder::GSHEET_STATUS_SUCCESS, $order->refresh()->gsheet_status);
+    }
+
     public function test_job_retries_on_transient_429_and_marks_403_permanent_failure(): void
     {
         $odp = Odp::where('nama_odp', 'U')->firstOrFail();

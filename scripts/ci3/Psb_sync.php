@@ -504,14 +504,17 @@ class Psb_sync extends CI_Controller
 
     /**
      * Hitung due_date (1..28) dan max_due_isolir sesuai kebijakan:
-     * jatuh tempo sehari sebelum tanggal pemasangan, isolir tepat di tanggal pemasangan.
+     * - install_day (default): pasang tanggal 1-28 jatuh tempo di tanggal yang sama,
+     *   pasang tanggal 29-31 jatuh tempo tanggal 1. Isolir di tanggal jatuh tempo.
+     * - day_before_install: jatuh tempo sehari sebelum pemasangan, isolir di tanggal pemasangan.
+     * - angka: jatuh tempo tetap di tanggal tersebut.
      *
      * @param string $installedAt Format YYYY-MM-DD
      * @return array{due_date: int, max_due_isolir: int}
      */
     private function _compute_due_and_isolir($installedAt)
     {
-        $duePolicy = $this->_cfg('psb_webhook_default_due_date', 'day_before_install');
+        $duePolicy = $this->_cfg('psb_webhook_default_due_date', 'install_day');
         $defaultMaxDue = $this->_cfg('psb_webhook_default_max_due_isolir', null);
 
         if (is_numeric($duePolicy)) {
@@ -529,14 +532,14 @@ class Psb_sync extends CI_Controller
         }
         $installDay = (int) date('j', $ts);
 
-        if ($duePolicy === 'install_day') {
+        if ($duePolicy !== 'day_before_install') {
             return array(
-                'due_date' => max(1, min(28, $installDay)),
+                'due_date' => $installDay > 28 ? 1 : $installDay,
                 'max_due_isolir' => ($defaultMaxDue !== null && is_numeric($defaultMaxDue)) ? max(0, (int) $defaultMaxDue) : 0,
             );
         }
 
-        // Default: day_before_install (jatuh tempo D-1, isolir tepat di D)
+        // day_before_install: jatuh tempo D-1, isolir tepat di D
         if ($installDay <= 1) {
             // Tanggal 1: hindari due_date=0 (YYYY-MM-00 invalid); due_date=1, max_due_isolir=0 -> isolir tetap tanggal 1
             return array(
@@ -820,7 +823,8 @@ class Psb_sync extends CI_Controller
         $invoiceNo = ($exists > 0 && !empty($recent)) ? ((int) $recent->invoice + 1) : (int) $invPrefix;
 
         $dayStr = str_pad((string) $dueDate, 2, '0', STR_PAD_LEFT);
-        if ($monthDueDate === 0) {
+        // Tanggal jatuh tempo yang sudah lewat bulan ini (mis. pasang 29-31, jatuh tempo 1) digeser ke bulan depan
+        if ($monthDueDate === 0 && (int) $dueDate >= (int) date('j')) {
             $invDueDate = $year . '-' . $month . '-' . $dayStr;
         } else {
             $nextTs = strtotime('next month', strtotime($year . '-' . $month . '-' . $dayStr));

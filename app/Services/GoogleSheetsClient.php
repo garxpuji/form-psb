@@ -132,7 +132,7 @@ class GoogleSheetsClient
         $installedAt = ($order->created_at ?? now())->copy()->timezone($timezone);
 
         // Must match the day_before_install policy in scripts/ci3/Psb_sync.php.
-        $dueDay = max(1, min($installedAt->day - 1, 28));
+        $dueDay = $installedAt->day > 28 ? 1 : max(1, $installedAt->day - 1);
 
         $isPppoe = $order->tipe_koneksi === 'pppoe';
         $usesSn = $order->usesSerialNumber();

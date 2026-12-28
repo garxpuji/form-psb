@@ -61,9 +61,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
 | Default operasional:
 | - c_status = 'Aktif' (pelanggan langsung aktif)
 | - create_initial_bill = false (tagihan dibuat otomatis oleh cron bulanan)
-| - due_date = 'install_day' -> pasang tanggal 1-28 jatuh tempo di tanggal
-|   yang sama, pasang tanggal 29-31 jatuh tempo tanggal 1,
-|   isolir di tanggal jatuh tempo (max_due_isolir = 0)
+| - due_date = 'day_before_install' -> jatuh tempo H-1 pemasangan,
+|   isolir tepat di tanggal pemasangan (max_due_isolir = 1)
 */
 $config['psb_webhook_enabled'] = true;
 $config['psb_webhook_tenant_code'] = '{tenant_code}';
@@ -72,7 +71,7 @@ $config['psb_webhook_timestamp_tolerance'] = 300;
 
 $config['psb_webhook_default_status'] = 'Aktif';
 $config['psb_webhook_default_type_payment'] = 0;
-$config['psb_webhook_default_due_date'] = 'install_day';
+$config['psb_webhook_default_due_date'] = 'day_before_install';
 $config['psb_webhook_default_month_due_date'] = 0;
 $config['psb_webhook_default_auto_isolir'] = 1;
 $config['psb_webhook_default_action'] = 1;
@@ -135,31 +134,6 @@ def read_existing_secret(config_path: Path) -> Optional[str]:
     if len(secret) < 16 or "CHANGE_ME" in secret.upper():
         return None
     return secret
-
-
-def ensure_due_policy(config_path: Path, dry_run: bool) -> str:
-    """Ganti kebijakan lama H-1 menjadi install_day; kebijakan lain (mis. tanggal tetap) dibiarkan."""
-    raw = config_path.read_bytes()
-    updated, count = re.subn(
-        rb"(?m)^(\s*\$config\['psb_webhook_default_due_date'\]\s*=\s*)'day_before_install'",
-        rb"\g<1>'install_day'",
-        raw,
-    )
-    if count == 0:
-        return "unchanged"
-
-    updated = re.sub(
-        rb"\| - due_date = 'day_before_install' -> jatuh tempo H-1 pemasangan,(\r?\n)"
-        rb"\|   isolir tepat di tanggal pemasangan \(max_due_isolir = 1\)",
-        rb"| - due_date = 'install_day' -> pasang tanggal 1-28 jatuh tempo di tanggal\1"
-        rb"|   yang sama, pasang tanggal 29-31 jatuh tempo tanggal 1,\1"
-        rb"|   isolir di tanggal jatuh tempo (max_due_isolir = 0)",
-        updated,
-    )
-    if not dry_run:
-        config_path.write_bytes(updated)
-
-    return "updated"
 
 
 def ensure_routes(routes_path: Path, dry_run: bool) -> str:
@@ -380,8 +354,6 @@ def main() -> int:
                 cfg_dst.write_text(cfg_content, encoding="utf-8")
                 preserve_group_and_chmod(cfg_dst, db_php_path, 0o640)
 
-            due_status = ensure_due_policy(cfg_dst, args.dry_run) if existing_secret else cfg_status
-
             ensure_gitignore(tenant_dir, args.dry_run)
 
             # 4. Migrate customer.external_psb_id
@@ -404,7 +376,7 @@ def main() -> int:
                     "is_active": "1",
                 }
             )
-            print(f"  [OK] {code} | routes={route_status} | secret={cfg_status} | due={due_status} | db={db_status}")
+            print(f"  [OK] {code} | routes={route_status} | secret={cfg_status} | db={db_status}")
         except Exception as exc:
             msg = f"{code}: {exc}"
             errors.append(msg)

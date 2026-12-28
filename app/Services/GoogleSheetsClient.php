@@ -131,8 +131,8 @@ class GoogleSheetsClient
         $timezone = (string) config('services.google_sheets.timezone', 'Asia/Jakarta');
         $installedAt = ($order->created_at ?? now())->copy()->timezone($timezone);
 
-        // Must match the install_day policy in scripts/ci3/Psb_sync.php.
-        $dueDay = $installedAt->day > 28 ? 1 : $installedAt->day;
+        // Must match the day_before_install policy in scripts/ci3/Psb_sync.php.
+        $dueDay = max(1, min($installedAt->day - 1, 28));
 
         $isPppoe = $order->tipe_koneksi === 'pppoe';
         $usesSn = $order->usesSerialNumber();

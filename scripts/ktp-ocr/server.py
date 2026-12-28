@@ -26,7 +26,7 @@ try:
 except ImportError:
     from rapidocr_onnxruntime import RapidOCR  # type: ignore[no-redef]
 
-from ktp_parser import extract_ktp_name
+from ktp_parser import extract_ktp_name, restore_name_spacing
 from ont_parser import extract_ont_identifiers
 
 logging.basicConfig(
@@ -82,6 +82,33 @@ def _coerce_rapidocr_rows(raw: Any) -> list[Any]:
     return list(raw) if isinstance(raw, list) else []
 
 
+def run_full_ocr(engine: RapidOCR, arr: np.ndarray) -> list[Any]:
+    # RapidOCR keeps the flags of the previous call, so a recognition-only call must not leak into this one.
+    with _ocr_lock:
+        return _coerce_rapidocr_rows(engine(arr, use_det=True, use_cls=True, use_rec=True))
+
+
+def reread_text_row(engine: RapidOCR, img: Image.Image, polygon: Any) -> str | None:
+    """Recognize a single text row again from a tight crop, which keeps word spacing better than a full page."""
+    xs = [float(pt[0]) for pt in polygon]
+    ys = [float(pt[1]) for pt in polygon]
+    pad = (max(ys) - min(ys)) * 0.25
+    crop = img.crop((
+        int(max(0, min(xs) - pad)),
+        int(max(0, min(ys) - pad)),
+        int(min(img.width, max(xs) + pad)),
+        int(min(img.height, max(ys) + pad)),
+    ))
+    with _ocr_lock:
+        raw = engine(np.array(crop), use_det=False, use_cls=False, use_rec=True)
+
+    if hasattr(raw, "txts"):
+        texts = raw.txts or ()
+    else:
+        texts = [row[0] for row in (raw[0] or [])] if isinstance(raw, tuple) and raw else []
+    return str(texts[0]) if len(texts) == 1 else None
+
+
 def scan_ktp_name_from_bytes(image_bytes: bytes) -> tuple[str | None, float]:
     img = prepare_image(image_bytes)
     engine = get_ocr_engine()
@@ -89,12 +116,16 @@ def scan_ktp_name_from_bytes(image_bytes: bytes) -> tuple[str | None, float]:
     # Try original orientation first; only try 90/270-degree fallback if sideways KTP wasn't parsed.
     for angle in (0, 270, 90):
         candidate_img = img if angle == 0 else img.rotate(angle, expand=True)
-        arr = np.array(candidate_img)
-        with _ocr_lock:
-            raw_output = engine(arr)
+        rows = run_full_ocr(engine, np.array(candidate_img))
 
-        nama, confidence = extract_ktp_name(_coerce_rapidocr_rows(raw_output))
+        nama, confidence = extract_ktp_name(rows)
         if nama:
+            try:
+                nama = restore_name_spacing(
+                    nama, rows, lambda polygon: reread_text_row(engine, candidate_img, polygon)
+                )
+            except Exception:  # The first reading is still usable.
+                logger.exception("Re-reading the KTP name row failed.")
             return nama, confidence
 
     return None, 0.0
@@ -110,11 +141,9 @@ def scan_ont_from_bytes(image_bytes: bytes) -> tuple[str | None, str | None, flo
 
     for angle in (0, 270, 90):
         candidate_img = img if angle == 0 else img.rotate(angle, expand=True)
-        arr = np.array(candidate_img)
-        with _ocr_lock:
-            raw_output = engine(arr)
+        rows = run_full_ocr(engine, np.array(candidate_img))
 
-        mac, sn, confidence = extract_ont_identifiers(_coerce_rapidocr_rows(raw_output))
+        mac, sn, confidence = extract_ont_identifiers(rows)
         if mac and not best_mac:
             best_mac = mac
             best_conf = max(best_conf, confidence)

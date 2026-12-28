@@ -934,10 +934,15 @@ window.psbFormApp = function psbFormApp(explicitConfig = null) {
 
                 if (response.ok && payload && payload.ok === true && payload.nama) {
                     this.namaPelanggan = String(payload.nama);
-                    this.ktpNameLocked = true;
                     delete this.fieldErrors.nama_pelanggan;
-                    this.ktpScanTone = 'success';
-                    this.ktpScanStatus = 'Nama terbaca otomatis dari KTP (foto KTP sudah ikut terlampir).';
+
+                    // OCR can glue words together: a dot without a space after it, or one very long word.
+                    const mayMissSpaces = /[.,]\S|[A-Z]{11,}/i.test(this.namaPelanggan);
+                    this.ktpNameLocked = !mayMissSpaces;
+                    this.ktpScanTone = mayMissSpaces ? 'warning' : 'success';
+                    this.ktpScanStatus = mayMissSpaces
+                        ? 'Cek spasi nama, sepertinya ada kata yang menempel. Perbaiki sesuai KTP jika perlu.'
+                        : 'Nama terbaca otomatis dari KTP (foto KTP sudah ikut terlampir).';
                 } else {
                     this.ktpNameLocked = false;
                     this.ktpScanTone = 'warning';

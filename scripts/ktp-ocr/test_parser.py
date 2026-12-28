@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from ktp_parser import extract_ktp_name
+from ktp_parser import extract_ktp_name, restore_name_spacing
 from ont_parser import extract_ont_identifiers
 
 
@@ -23,6 +23,25 @@ class KtpParserTest(unittest.TestCase):
         nama, score = extract_ktp_name(ocr)
         self.assertEqual(nama, "BUDI SANTOSO")
         self.assertAlmostEqual(score, 0.98)
+
+    def _restore(self, name_text: str, reread: str | None) -> str:
+        ocr = [
+            _box(40, 80, 360, 105, "NIK : 3275010101900001"),
+            _box(40, 120, 110, 145, "Nama"),
+            _box(160, 120, 390, 145, name_text),
+            _box(40, 165, 150, 190, "Tempat/Tgl Lahir"),
+        ]
+        nama, _ = extract_ktp_name(ocr)
+        self.assertIsNotNone(nama)
+        return restore_name_spacing(str(nama), ocr, lambda polygon: reread if polygon[0][0] == 160 else None)
+
+    def test_reread_restores_missing_spaces(self) -> None:
+        self.assertEqual(self._restore(":MOH.AHMADFAUZI", ":MOH. AHMAD FAUZI"), "MOH. AHMAD FAUZI")
+
+    def test_reread_never_changes_spelling_or_removes_spaces(self) -> None:
+        self.assertEqual(self._restore("MOH.AHMADFAUZI", "MOH. AHMAD FAUZL"), "MOH.AHMADFAUZI")
+        self.assertEqual(self._restore("BUDI SANTOSO", "BUDISANTOSO"), "BUDI SANTOSO")
+        self.assertEqual(self._restore("BUDI SANTOSO", None), "BUDI SANTOSO")
 
     def test_extracts_split_label_and_value_boxes(self) -> None:
         ocr = [

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 # Matches "Nama" with common OCR typos (e.g. "Narna", "Noma", "N4ma") while excluding "Agama".
 _NAMA_LABEL_RE = re.compile(r"^[:;.\-\s]*n[a4o][mnr]{1,2}[a4]\b", re.IGNORECASE)
@@ -152,6 +152,31 @@ def is_valid_ktp_name(candidate: str) -> bool:
         return False
 
     return True
+
+
+def name_letters(text: str) -> str:
+    return re.sub(r"[^A-Z]", "", text.upper())
+
+
+def restore_name_spacing(name: str, raw_result: list[Any], reread_row: Callable[[Any], str | None]) -> str:
+    """Recover spaces that full-page OCR drops by re-reading only the row(s) holding the name.
+
+    The re-read is used only when it has the same letters and more words, so it can never change the spelling.
+    """
+    key = name_letters(name)
+    rows: list[Any] = []
+    for row in raw_result:
+        letters = name_letters(str(row[1] or ""))
+        if len(letters) >= 2 and (letters in key or key in letters):
+            reread = reread_row(row[0])
+            if reread and name_letters(reread) == letters:
+                row = [row[0], reread, row[2]]
+        rows.append(row)
+
+    respaced, _ = extract_ktp_name(rows)
+    if respaced and name_letters(respaced) == key and len(respaced.split()) > len(name.split()):
+        return respaced
+    return name
 
 
 def _strip_separator_only(text: str) -> str:

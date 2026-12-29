@@ -175,6 +175,8 @@ class DashboardController extends Controller
                     'hasil_poe_ip' => $hasilPoeIp,
                     'provisioned_router_id' => $provisioned['router_id'],
                     'queue_name' => $provisioned['queue_name'],
+                    'wan_mac' => null,
+                    'arp_status' => $order->usesSerialNumber() ? null : PsbOrder::ARP_STATUS_WAITING,
                     'status_sync' => 'success',
                     'error_log' => null,
                 ]);

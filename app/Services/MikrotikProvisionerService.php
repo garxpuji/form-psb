@@ -331,7 +331,6 @@ class MikrotikProvisionerService
             throw new RuntimeException("Interface LAN (lan_interface) belum diatur pada router {$router->nama_router}.");
         }
 
-        $formattedMac = self::normalizeMacAddress($order->mac_address);
         $client = $this->createClient($router);
 
         while (true) {
@@ -377,12 +376,12 @@ class MikrotikProvisionerService
                     && preg_match('/^CLIENT-\d+$/i', (string) $liveQueue['name']) === 1;
 
                 $arpQuery = (new Query('/ip/arp/print'))
-                    ->equal('.proplist', '.id,address,dynamic')
+                    ->equal('.proplist', '.id,address,mac-address,dynamic,complete')
                     ->where('address', $ip);
                 $arpEntries = $this->queryAndRead($client, $arpQuery);
 
                 $hasStaticArp = false;
-                $dynamicArpIds = [];
+                $hasLiveDevice = false;
 
                 foreach ($arpEntries as $arp) {
                     if (! is_array($arp)) {
@@ -392,8 +391,8 @@ class MikrotikProvisionerService
                     $isDynamic = strtolower((string) ($arp['dynamic'] ?? 'false')) === 'true';
                     if (! $isDynamic) {
                         $hasStaticArp = true;
-                    } elseif (isset($arp['.id'])) {
-                        $dynamicArpIds[] = (string) $arp['.id'];
+                    } elseif (ArpLockService::isLive($arp)) {
+                        $hasLiveDevice = true;
                     }
                 }
 
@@ -416,8 +415,9 @@ class MikrotikProvisionerService
                     }
                 }
 
-                // Skip slots that were manually assigned in Winbox or isolated since the last background sync.
-                if (! $queueValid || $hasStaticArp || $isIsolated) {
+                // Skip slots that were manually assigned in Winbox, isolated since the last background sync, or
+                // answered by an unknown device, whose MAC would otherwise be locked to this customer.
+                if (! $queueValid || $hasStaticArp || $hasLiveDevice || $isIsolated) {
                     $slot->update([
                         'status' => 'used',
                         'queue_name' => $liveQueue['name'] ?? $slot->queue_name,
@@ -446,21 +446,7 @@ class MikrotikProvisionerService
                 $this->queryAndRead($client, $setQueueQuery);
                 $queueSetSucceeded = true;
 
-                // Remove dynamic ARP entries first so RouterOS does not reject the static ARP as a duplicate.
-                foreach ($dynamicArpIds as $dynamicArpId) {
-                    $removeArpQuery = (new Query('/ip/arp/remove'))
-                        ->equal('.id', $dynamicArpId);
-                    $this->queryAndRead($client, $removeArpQuery);
-                }
-
-                $addArpQuery = (new Query('/ip/arp/add'))
-                    ->equal('address', $ip)
-                    ->equal('mac-address', $formattedMac)
-                    ->equal('interface', (string) $router->lan_interface)
-                    ->equal('comment', $queueName);
-
-                $this->queryAndRead($client, $addArpQuery);
-
+                // ARP stays unlocked until mikrotik:lock-arp sees the ONT's real WAN MAC on this IP.
                 $slot->update([
                     'queue_mk_id' => $queueId,
                     'queue_name' => $queueName,

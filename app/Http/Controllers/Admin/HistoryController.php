@@ -27,7 +27,7 @@ class HistoryController extends Controller
         $this->applyPeriodAndCommonFilters($periodBaseQuery, $filters, $periodBounds);
 
         $ordersQuery = (clone $periodBaseQuery)
-            ->with(['user', 'odp', 'paket', 'sales.ipRouter', 'billingTenant'])
+            ->with(['user', 'odp', 'paket', 'sales.ipRouter', 'billingTenant', 'latestOntReplacement.user'])
             ->latest('created_at')
             ->latest('id');
 

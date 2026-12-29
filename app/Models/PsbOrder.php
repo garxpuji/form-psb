@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PsbOrder extends Model
@@ -22,6 +23,14 @@ class PsbOrder extends Model
     public const BILLING_STATUS_SUCCESS = 'success';
 
     public const BILLING_STATUS_FAILED = 'failed';
+
+    /** The ONT is not online on its IP yet. */
+    public const ARP_STATUS_WAITING = 'waiting';
+
+    public const ARP_STATUS_LOCKED = 'locked';
+
+    /** NOC has to check the router. */
+    public const ARP_STATUS_CONFLICT = 'conflict';
 
     public const GSHEET_STATUS_SKIPPED = 'skipped';
 
@@ -73,6 +82,12 @@ class PsbOrder extends Model
         'port',
         'paket_id',
         'mac_address',
+        'wan_mac',
+        'arp_status',
+        'arp_message',
+        'arp_locked_at',
+        'arp_ignored_mac',
+        'arp_ignored_until',
         'brand_router',
         'jarak_kabel',
         'signal_odp',
@@ -117,6 +132,8 @@ class PsbOrder extends Model
             'sales_id' => 'integer',
             'provisioned_router_id' => 'integer',
             'billing_tenant_id' => 'integer',
+            'arp_locked_at' => 'datetime',
+            'arp_ignored_until' => 'datetime',
             'billing_synced_at' => 'datetime',
             'gsheet_synced_at' => 'datetime',
         ];
@@ -292,6 +309,24 @@ class PsbOrder extends Model
     public function ipSlot(): HasOne
     {
         return $this->hasOne(RouterIpSlot::class, 'psb_order_id');
+    }
+
+    /**
+     * ONT swaps recorded after the order was submitted.
+     *
+     * @return HasMany<OntReplacement, $this>
+     */
+    public function ontReplacements(): HasMany
+    {
+        return $this->hasMany(OntReplacement::class);
+    }
+
+    /**
+     * @return HasOne<OntReplacement, $this>
+     */
+    public function latestOntReplacement(): HasOne
+    {
+        return $this->hasOne(OntReplacement::class)->latestOfMany();
     }
 
     /**

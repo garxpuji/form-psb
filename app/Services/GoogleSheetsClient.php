@@ -210,9 +210,10 @@ class GoogleSheetsClient
             ): string {
                 $row = $this->buildOrderRow($order);
                 $orderTag = $row[0];
+                $refreshOnt = $order->ontReplacements()->exists();
 
                 if ($allTabName !== null && strcasecmp($allTabName, $odpTabName) !== 0) {
-                    $this->syncRowToTab($token, $spreadsheetId, $allTabName, $orderTag, $row);
+                    $this->syncRowToTab($token, $spreadsheetId, $allTabName, $orderTag, $row, $refreshOnt);
                 }
 
                 if ($allTabName !== null && $rekapTabName !== null) {
@@ -223,7 +224,7 @@ class GoogleSheetsClient
                     $this->ensureDateTab($token, $spreadsheetId, $dateTabName, $allTabName);
                 }
 
-                return $this->syncRowToTab($token, $spreadsheetId, $odpTabName, $orderTag, $row);
+                return $this->syncRowToTab($token, $spreadsheetId, $odpTabName, $orderTag, $row, $refreshOnt);
             });
 
             return [
@@ -873,7 +874,8 @@ class GoogleSheetsClient
         string $spreadsheetId,
         string $tabName,
         string $orderTag,
-        array $row
+        array $row,
+        bool $refreshOnt = false
     ): string {
         $lock = Cache::lock('gsheet-tab-write:'.sha1($spreadsheetId.'|'.$tabName), 30);
         $lock->block(5);
@@ -886,6 +888,10 @@ class GoogleSheetsClient
                 $rowIndex = array_search($orderTag, $orderTags, true);
                 if ($rowIndex !== false) {
                     $rowNumber = $rowIndex + 1;
+
+                    if ($refreshOnt) {
+                        $this->updateOntCells($token, $spreadsheetId, $tabName, $rowNumber, $row);
+                    }
 
                     return $this->formatA1Range($tabName, "A{$rowNumber}:W{$rowNumber}");
                 }
@@ -904,6 +910,30 @@ class GoogleSheetsClient
             }
         } finally {
             $lock->release();
+        }
+    }
+
+    /**
+     * Overwrite only the ONT columns of an existing row, so manual edits in the other columns survive.
+     *
+     * @param  list<string>  $row
+     */
+    private function updateOntCells(string $token, string $spreadsheetId, string $tabName, int $rowNumber, array $row): void
+    {
+        $firstIndex = (int) array_search('SN ONT', self::HEADERS, true);
+        $signalIndex = (int) array_search('Signal ONT', self::HEADERS, true);
+
+        // N:P = SN ONT, MAC Address, Brand ONT. S = Signal ONT.
+        $ranges = [
+            "N{$rowNumber}:P{$rowNumber}" => array_slice($row, $firstIndex, 3),
+            "S{$rowNumber}" => [$row[$signalIndex]],
+        ];
+
+        foreach ($ranges as $cells => $values) {
+            $url = self::SHEETS_API_BASE.'/'.rawurlencode($spreadsheetId).'/values/'
+                .rawurlencode($this->formatA1Range($tabName, $cells)).'?valueInputOption=RAW';
+
+            $this->requestPut($token, $url, ['majorDimension' => 'ROWS', 'values' => [$values]]);
         }
     }
 

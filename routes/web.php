@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\BillingTenantController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HistoryController;
 use App\Http\Controllers\Admin\OdpController;
+use App\Http\Controllers\Admin\OntReplacementController;
 use App\Http\Controllers\Admin\OrderPhotoController;
 use App\Http\Controllers\Admin\PaketController;
 use App\Http\Controllers\Admin\RouterController;
@@ -67,6 +68,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
                 ->name('orders.retry-billing');
             Route::post('/orders/{order}/retry-gsheet', [DashboardController::class, 'retryGoogleSheet'])
                 ->name('orders.retry-gsheet');
+            Route::post('/orders/{order}/replace-ont', OntReplacementController::class)
+                ->name('orders.replace-ont');
             Route::post('/slots/sync', [DashboardController::class, 'syncSlots'])
                 ->name('slots.sync');
 

@@ -40,7 +40,10 @@ function restoreOldInput(form, old) {
 }
 
 function placeError(form, control, message) {
-    if (control.type === 'file') {
+    const field = control.closest('[data-field]');
+    if (field) {
+        field.append(message);
+    } else if (control.type === 'file') {
         // The upload row is a flex container, so the message goes below the whole row.
         form.append(message);
         form.classList.add('flex-wrap');

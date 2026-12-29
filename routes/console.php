@@ -20,6 +20,12 @@ Schedule::command('mikrotik:sync-slots')
     ->everyFifteenMinutes()
     ->withoutOverlapping();
 
+// Locks ARP soon after the technician brings the ONT online.
+Schedule::command('mikrotik:lock-arp')
+    ->everyMinute()
+    ->withoutOverlapping(10)
+    ->runInBackground();
+
 Schedule::command('queue:prune-batches --hours=48')
     ->daily();
 

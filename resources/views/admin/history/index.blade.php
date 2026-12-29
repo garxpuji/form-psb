@@ -54,7 +54,8 @@
         periode: @js($filters['periode']),
         activePhotoModal: null,
         activePhotoIndex: 0,
-        photoRotation: 0
+        photoRotation: 0,
+        replacingOnt: null
     }">
     {{-- Branded Masthead & Quick Period Tabs --}}
     <div class="gn-page-head">
@@ -417,8 +418,26 @@
                                             <x-gn-status status="failed" label="Gagal auto-config" class="text-xs" />
                                         @endif
                                         <div class="mt-0.5 break-all font-mono text-xs text-ink-muted">
-                                            {{ $order->deviceIdentifierLabel() }}: {{ $order->mac_address }}
+                                            {{ $order->usesSerialNumber() ? 'SN' : 'MAC label' }}: {{ $order->mac_address }}
                                         </div>
+                                        @if ($order->wan_mac)
+                                            <div class="mt-0.5 break-all font-mono text-xs text-ink-muted">MAC WAN: {{ $order->wan_mac }}</div>
+                                        @endif
+                                        @if ($order->status_sync === 'success' && $order->arp_status === \App\Models\PsbOrder::ARP_STATUS_LOCKED)
+                                            <x-gn-status status="success" label="ARP terkunci" class="mt-1 text-xs" />
+                                        @elseif ($order->status_sync === 'success' && $order->arp_status === \App\Models\PsbOrder::ARP_STATUS_WAITING)
+                                            <x-gn-status status="pending" label="Menunggu ONT online" class="mt-1 text-xs" />
+                                        @elseif ($order->status_sync === 'success' && $order->arp_status === \App\Models\PsbOrder::ARP_STATUS_CONFLICT)
+                                            <x-gn-status status="failed" label="ARP perlu dicek" class="mt-1 text-xs" />
+                                            <div class="mt-0.5 break-words text-xs text-[#B91C1C]">{{ $order->arp_message }}</div>
+                                        @endif
+                                        @if ($order->latestOntReplacement)
+                                            <div class="mt-0.5 break-words text-xs text-[#A16207]">
+                                                ONT diganti {{ $order->latestOntReplacement->created_at?->format('d/m/Y H:i') }}
+                                                oleh {{ $order->latestOntReplacement->user?->name ?? 'pengguna terhapus' }}.
+                                                Lama: <span class="break-all font-mono">{{ $order->latestOntReplacement->old_identifier }}</span>
+                                            </div>
+                                        @endif
                                         <div class="mt-0.5 text-xs text-[#52525B]">
                                             Teknisi: <span class="font-medium text-[#18181B]">{{ $order->nama_teknisi }}</span>
                                         </div>
@@ -476,6 +495,26 @@
                                                 <x-gn-icon name="image" class="h-3.5 w-3.5 text-[#52525B]" />
                                                 <span>5 foto PSB</span>
                                             </button>
+                                            @if (in_array($order->status_sync, ['success', 'failed'], true))
+                                                <button
+                                                    type="button"
+                                                    data-opens-form="replace-ont-{{ $order->id }}"
+                                                    @click="replacingOnt = @js([
+                                                        'id' => $order->id,
+                                                        'url' => route('admin.orders.replace-ont', $order),
+                                                        'nama' => $order->nama_pelanggan,
+                                                        'label' => $order->deviceIdentifierLabel(),
+                                                        'current' => $order->mac_address,
+                                                        'pppoe' => $order->usesSerialNumber(),
+                                                        'failed' => $order->status_sync === 'failed',
+                                                        'poe_ip' => $order->hasil_poe_ip,
+                                                        'brand' => $order->brand_router,
+                                                    ])"
+                                                    class="gn-btn gn-btn-secondary gn-btn-sm">
+                                                    <x-gn-icon name="refresh" class="h-3.5 w-3.5 text-[#52525B]" />
+                                                    <span>Ganti ONT</span>
+                                                </button>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>
@@ -505,5 +544,6 @@
     </div>
 
     <x-noc.photo-inspector />
+    <x-noc.replace-ont />
 </div>
 @endsection

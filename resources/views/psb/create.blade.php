@@ -1064,7 +1064,7 @@ $photoItems = [
                 <div>
                     <h3 id="psb-result-title" class="text-base font-semibold text-[#18181B]">Konfigurasi MikroTik selesai</h3>
                     <p class="text-xs text-[#52525B]">
-                        {{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'PPPoE Secret berhasil dibuat di router utama.' : 'Simple Queue dan Static ARP berhasil diaktifkan.' }}
+                        {{ ($psbResult['tipe_koneksi'] ?? '') === 'pppoe' ? 'PPPoE Secret berhasil dibuat di router utama.' : 'Simple Queue siap. MAC ONT dikunci otomatis setelah ONT online di IP ini.' }}
                     </p>
                 </div>
             </div>

@@ -8,7 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReplaceOntRequest;
 use App\Jobs\SyncPsbOrderToGoogleSheetJob;
 use App\Models\PsbOrder;
-use App\Services\MikrotikProvisionerService;
+use App\Services\ArpLockService;
 use App\Support\AuditLogger;
 use App\Support\PsbPhotoStorage;
 use Illuminate\Http\RedirectResponse;
@@ -27,9 +27,9 @@ class OntReplacementController extends Controller
     public function __invoke(
         ReplaceOntRequest $request,
         PsbOrder $order,
-        MikrotikProvisionerService $provisioner
+        ArpLockService $arpLock
     ): RedirectResponse {
-        // Shared with the provisioning retry, which writes the same MAC to the router.
+        // Shared with the provisioning retry and mikrotik:lock-arp.
         $lock = Cache::lock("psb-retry-order-{$order->id}", 60);
         if (! $lock->get()) {
             return back()->with('error', "Order PSB #{$order->id} sedang diproses. Tunggu beberapa detik lalu coba lagi.");
@@ -52,15 +52,15 @@ class OntReplacementController extends Controller
             /** @var UploadedFile $photo */
             $photo = $request->file('foto_mac_ont');
             $newPhoto = PsbPhotoStorage::store($photo, 'psb-photos/'.now()->format('Y-m'));
+            $isLiveStatic = $order->status_sync === 'success' && ! $order->usesSerialNumber();
             $previousRouterMac = null;
 
             try {
-                // A failed order has no ARP entry yet; its retry will use the new MAC.
-                if ($order->status_sync === 'success' && ! $order->usesSerialNumber()) {
-                    $previousRouterMac = $provisioner->replaceStaticArpMac($order, $newIdentifier);
+                if ($isLiveStatic) {
+                    $previousRouterMac = $arpLock->release($order);
                 }
 
-                DB::transaction(function () use ($request, $order, $oldIdentifier, $newIdentifier, $newPhoto, $previousRouterMac): void {
+                DB::transaction(function () use ($request, $order, $oldIdentifier, $newIdentifier, $newPhoto, $previousRouterMac, $isLiveStatic): void {
                     $order->ontReplacements()->create([
                         'user_id' => $request->user()?->id,
                         'old_identifier' => $oldIdentifier,
@@ -81,13 +81,24 @@ class OntReplacementController extends Controller
                         'signal_ont' => trim((string) $request->validated('signal_ont')),
                         'foto_mac_ont' => $newPhoto,
                     ]);
+
+                    if ($isLiveStatic) {
+                        $order->update([
+                            'wan_mac' => null,
+                            'arp_status' => PsbOrder::ARP_STATUS_WAITING,
+                            'arp_message' => null,
+                            'arp_locked_at' => null,
+                            'arp_ignored_mac' => $previousRouterMac ?? $order->arp_ignored_mac,
+                            'arp_ignored_until' => now()->addHours(ArpLockService::IGNORE_OLD_MAC_HOURS),
+                        ]);
+                    }
                 });
             } catch (Throwable $e) {
                 Storage::disk('local')->delete($newPhoto);
                 $message = "Ganti ONT order PSB #{$order->id} gagal: {$e->getMessage()}";
 
                 if ($previousRouterMac !== null) {
-                    $message = $this->restoreRouter($provisioner, $order, $previousRouterMac, $newIdentifier);
+                    $message = $this->restoreRouter($arpLock, $order, $previousRouterMac);
                 }
 
                 Log::warning('Ganti ONT gagal.', ['order_id' => $order->id, 'error' => $e->getMessage()]);
@@ -106,48 +117,38 @@ class OntReplacementController extends Controller
                 SyncPsbOrderToGoogleSheetJob::queueOrderIfEnabled($order);
             }
 
-            return back()->with('success', $this->successMessage($order, $label, $newIdentifier, $previousRouterMac));
+            return back()->with('success', $this->successMessage($order, $label, $newIdentifier));
         } finally {
             $lock->release();
         }
     }
 
-    private function restoreRouter(
-        MikrotikProvisionerService $provisioner,
-        PsbOrder $order,
-        string $previousMac,
-        string $newMac
-    ): string {
+    private function restoreRouter(ArpLockService $arpLock, PsbOrder $order, string $previousMac): string
+    {
         try {
-            $provisioner->replaceStaticArpMac($order, $previousMac);
+            $arpLock->restore($order, $previousMac);
 
-            return "Ganti ONT order PSB #{$order->id} gagal disimpan. MAC di MikroTik sudah dikembalikan ke {$previousMac}.";
+            return "Ganti ONT order PSB #{$order->id} gagal disimpan. ARP di MikroTik sudah dikembalikan ke {$previousMac}.";
         } catch (Throwable $e) {
-            Log::error('MAC ARP gagal dikembalikan setelah ganti ONT gagal.', [
+            Log::error('ARP gagal dikembalikan setelah ganti ONT gagal.', [
                 'order_id' => $order->id,
                 'error' => $e->getMessage(),
             ]);
 
-            return "Ganti ONT order PSB #{$order->id} gagal disimpan, dan MAC di MikroTik terlanjur memakai ONT baru ({$newMac}). Kembalikan ARP {$order->hasil_poe_ip} ke {$previousMac} di Winbox.";
+            return "Ganti ONT order PSB #{$order->id} gagal disimpan, dan ARP di MikroTik terlanjur dilepas. Kunci lagi ARP {$order->hasil_poe_ip} ke {$previousMac} di Winbox.";
         }
     }
 
-    private function successMessage(
-        PsbOrder $order,
-        string $label,
-        string $newIdentifier,
-        ?string $previousRouterMac
-    ): string {
+    private function successMessage(PsbOrder $order, string $label, string $newIdentifier): string
+    {
         $parts = ["ONT order PSB #{$order->id} diganti ke {$label} {$newIdentifier}."];
 
         if ($order->status_sync === 'failed') {
             $parts[] = 'Order ini belum masuk MikroTik, jadi lanjutkan dengan Retry.';
         } elseif ($order->usesSerialNumber()) {
             $parts[] = 'MikroTik tidak perlu diubah. Daftarkan SN baru di OLT dan isi username serta password PPPoE yang sama di ONT baru.';
-        } elseif ($previousRouterMac === null) {
-            $parts[] = "ARP {$order->hasil_poe_ip} memang sudah memakai MAC ini.";
         } else {
-            $parts[] = "ARP {$order->hasil_poe_ip} diganti dari {$previousRouterMac}. Pastikan internet pelanggan jalan.";
+            $parts[] = "Kunci ARP {$order->hasil_poe_ip} sudah dilepas. Setelah ONT baru online di IP itu, MAC WAN-nya dibaca dan dikunci otomatis.";
         }
 
         if ($order->billing_status === PsbOrder::BILLING_STATUS_SUCCESS) {

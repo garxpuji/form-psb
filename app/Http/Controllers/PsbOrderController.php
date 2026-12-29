@@ -222,6 +222,8 @@ class PsbOrderController extends Controller
                     'hasil_poe_ip' => $provisioned['poe_ip'],
                     'provisioned_router_id' => $provisioned['router_id'],
                     'queue_name' => $provisioned['queue_name'],
+                    'wan_mac' => null,
+                    'arp_status' => $order->usesSerialNumber() ? null : PsbOrder::ARP_STATUS_WAITING,
                     'status_sync' => 'success',
                     'error_log' => null,
                 ]);

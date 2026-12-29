@@ -331,7 +331,6 @@ class MikrotikProvisionerService
             throw new RuntimeException("Interface LAN (lan_interface) belum diatur pada router {$router->nama_router}.");
         }
 
-        $formattedMac = self::normalizeMacAddress($order->mac_address);
         $client = $this->createClient($router);
 
         while (true) {
@@ -377,12 +376,12 @@ class MikrotikProvisionerService
                     && preg_match('/^CLIENT-\d+$/i', (string) $liveQueue['name']) === 1;
 
                 $arpQuery = (new Query('/ip/arp/print'))
-                    ->equal('.proplist', '.id,address,dynamic')
+                    ->equal('.proplist', '.id,address,mac-address,dynamic,complete')
                     ->where('address', $ip);
                 $arpEntries = $this->queryAndRead($client, $arpQuery);
 
                 $hasStaticArp = false;
-                $dynamicArpIds = [];
+                $hasLiveDevice = false;
 
                 foreach ($arpEntries as $arp) {
                     if (! is_array($arp)) {
@@ -392,8 +391,8 @@ class MikrotikProvisionerService
                     $isDynamic = strtolower((string) ($arp['dynamic'] ?? 'false')) === 'true';
                     if (! $isDynamic) {
                         $hasStaticArp = true;
-                    } elseif (isset($arp['.id'])) {
-                        $dynamicArpIds[] = (string) $arp['.id'];
+                    } elseif (ArpLockService::isLive($arp)) {
+                        $hasLiveDevice = true;
                     }
                 }
 
@@ -416,8 +415,9 @@ class MikrotikProvisionerService
                     }
                 }
 
-                // Skip slots that were manually assigned in Winbox or isolated since the last background sync.
-                if (! $queueValid || $hasStaticArp || $isIsolated) {
+                // Skip slots that were manually assigned in Winbox, isolated since the last background sync, or
+                // answered by an unknown device, whose MAC would otherwise be locked to this customer.
+                if (! $queueValid || $hasStaticArp || $hasLiveDevice || $isIsolated) {
                     $slot->update([
                         'status' => 'used',
                         'queue_name' => $liveQueue['name'] ?? $slot->queue_name,
@@ -446,21 +446,7 @@ class MikrotikProvisionerService
                 $this->queryAndRead($client, $setQueueQuery);
                 $queueSetSucceeded = true;
 
-                // Remove dynamic ARP entries first so RouterOS does not reject the static ARP as a duplicate.
-                foreach ($dynamicArpIds as $dynamicArpId) {
-                    $removeArpQuery = (new Query('/ip/arp/remove'))
-                        ->equal('.id', $dynamicArpId);
-                    $this->queryAndRead($client, $removeArpQuery);
-                }
-
-                $addArpQuery = (new Query('/ip/arp/add'))
-                    ->equal('address', $ip)
-                    ->equal('mac-address', $formattedMac)
-                    ->equal('interface', (string) $router->lan_interface)
-                    ->equal('comment', $queueName);
-
-                $this->queryAndRead($client, $addArpQuery);
-
+                // ARP stays unlocked until mikrotik:lock-arp sees the ONT's real WAN MAC on this IP.
                 $slot->update([
                     'queue_mk_id' => $queueId,
                     'queue_name' => $queueName,
@@ -501,66 +487,6 @@ class MikrotikProvisionerService
         }
 
         return $response;
-    }
-
-    /**
-     * Point the order's static ARP entry at another ONT.
-     *
-     * Ownership of the IP is proven by the live queue name. The MAC cannot prove it: NOC often re-creates the
-     * entry in Winbox with the WAN MAC, which differs from the sticker MAC stored in the order.
-     *
-     * @return string|null The MAC the router used before, or null when it already uses the new MAC.
-     */
-    public function replaceStaticArpMac(PsbOrder $order, string $newMac): ?string
-    {
-        $router = $order->provisionedRouter;
-        $ip = trim((string) $order->hasil_poe_ip);
-        $queueName = trim((string) $order->queue_name);
-
-        if ($router === null || $queueName === '' || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
-            throw new RuntimeException('Router, IP, atau nama queue order ini tidak tercatat, jadi ARP tidak bisa diubah otomatis.');
-        }
-
-        $client = $this->createClient($router);
-
-        $queues = $this->queryAndRead($client, (new Query('/queue/simple/print'))
-            ->equal('.proplist', 'name,target')
-            ->where('target', "{$ip}/32"));
-        $liveQueueNames = array_map(
-            static fn (mixed $queue): string => is_array($queue) ? trim((string) ($queue['name'] ?? '')) : '',
-            array_values($queues)
-        );
-
-        if ($liveQueueNames !== [$queueName]) {
-            $found = $liveQueueNames === [] ? 'tidak ada' : implode(', ', $liveQueueNames);
-
-            throw new RuntimeException("Queue {$ip} di {$router->nama_router} adalah {$found}, bukan {$queueName}. IP ini mungkin sudah dipakai pelanggan lain. Cek di Winbox.");
-        }
-
-        $arpEntries = $this->queryAndRead($client, (new Query('/ip/arp/print'))
-            ->equal('.proplist', '.id,address,mac-address,dynamic')
-            ->where('address', $ip));
-        $staticEntries = array_values(array_filter(
-            $arpEntries,
-            static fn (mixed $arp): bool => is_array($arp)
-                && isset($arp['.id'], $arp['mac-address'])
-                && strtolower((string) ($arp['dynamic'] ?? 'false')) !== 'true'
-        ));
-
-        if (count($staticEntries) !== 1) {
-            throw new RuntimeException('Ditemukan '.count($staticEntries)." ARP static untuk {$ip} di {$router->nama_router}, seharusnya 1. Cek di Winbox.");
-        }
-
-        $previousMac = strtoupper(trim((string) $staticEntries[0]['mac-address']));
-        if ($previousMac === strtoupper($newMac)) {
-            return null;
-        }
-
-        $this->queryAndRead($client, (new Query('/ip/arp/set'))
-            ->equal('.id', (string) $staticEntries[0]['.id'])
-            ->equal('mac-address', $newMac));
-
-        return $previousMac;
     }
 
     public function cleanCustomerNameForPppoe(string $rawName): string

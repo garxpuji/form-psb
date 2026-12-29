@@ -37,11 +37,11 @@
                     <p class="rounded-md border border-[#FDE68A] bg-[#FEFCE8] px-3 py-2 text-xs text-[#A16207]">
                         <span x-show="replacingOnt.failed">Order ini belum masuk MikroTik. Data ONT diganti dulu, lalu jalankan Retry.</span>
                         <span x-show="!replacingOnt.failed && replacingOnt.pppoe">MikroTik tidak berubah. Daftarkan SN baru di OLT, lalu isi username dan password PPPoE yang sama di ONT baru.</span>
-                        <span x-show="!replacingOnt.failed && !replacingOnt.pppoe" x-text="'MAC di ARP ' + replacingOnt.poe_ip + ' langsung diganti. ONT lama tidak bisa dipakai lagi di IP ini.'"></span>
+                        <span x-show="!replacingOnt.failed && !replacingOnt.pppoe" x-text="'Isi MAC sesuai label. Kunci ARP ' + replacingOnt.poe_ip + ' dilepas, lalu MAC WAN ONT baru dibaca dan dikunci otomatis setelah online.'"></span>
                     </p>
 
                     <div>
-                        <div class="gn-label" x-text="replacingOnt.label + ' di data sekarang'"></div>
+                        <div class="gn-label" x-text="replacingOnt.label + ' sekarang'"></div>
                         <div class="mt-1 break-all font-mono text-[13px] text-[#18181B]" x-text="replacingOnt.current"></div>
                     </div>
 
@@ -57,11 +57,7 @@
                             autocapitalize="characters"
                             spellcheck="false"
                             :placeholder="replacingOnt.pppoe ? 'ZTEGC1234567' : 'F8:14:FE:87:6D:0A'"
-                            :aria-describedby="replacingOnt.pppoe ? null : 'replace_ont_identifier_hint'"
                             class="gn-input mt-1 font-mono">
-                        <p id="replace_ont_identifier_hint" x-show="!replacingOnt.pppoe" class="mt-1 text-xs text-ink-muted">
-                            Isi MAC WAN yang terbaca di jaringan. MAC di stiker kadang beda di angka terakhir.
-                        </p>
                     </div>
 
                     <div data-field>

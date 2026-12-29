@@ -418,8 +418,19 @@
                                             <x-gn-status status="failed" label="Gagal auto-config" class="text-xs" />
                                         @endif
                                         <div class="mt-0.5 break-all font-mono text-xs text-ink-muted">
-                                            {{ $order->deviceIdentifierLabel() }}: {{ $order->mac_address }}
+                                            {{ $order->usesSerialNumber() ? 'SN' : 'MAC label' }}: {{ $order->mac_address }}
                                         </div>
+                                        @if ($order->wan_mac)
+                                            <div class="mt-0.5 break-all font-mono text-xs text-ink-muted">MAC WAN: {{ $order->wan_mac }}</div>
+                                        @endif
+                                        @if ($order->status_sync === 'success' && $order->arp_status === \App\Models\PsbOrder::ARP_STATUS_LOCKED)
+                                            <x-gn-status status="success" label="ARP terkunci" class="mt-1 text-xs" />
+                                        @elseif ($order->status_sync === 'success' && $order->arp_status === \App\Models\PsbOrder::ARP_STATUS_WAITING)
+                                            <x-gn-status status="pending" label="Menunggu ONT online" class="mt-1 text-xs" />
+                                        @elseif ($order->status_sync === 'success' && $order->arp_status === \App\Models\PsbOrder::ARP_STATUS_CONFLICT)
+                                            <x-gn-status status="failed" label="ARP perlu dicek" class="mt-1 text-xs" />
+                                            <div class="mt-0.5 break-words text-xs text-[#B91C1C]">{{ $order->arp_message }}</div>
+                                        @endif
                                         @if ($order->latestOntReplacement)
                                             <div class="mt-0.5 break-words text-xs text-[#A16207]">
                                                 ONT diganti {{ $order->latestOntReplacement->created_at?->format('d/m/Y H:i') }}

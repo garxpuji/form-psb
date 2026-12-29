@@ -19,10 +19,8 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Mockery;
-use RouterOS\Interfaces\ClientInterface;
-use RouterOS\Interfaces\QueryInterface;
 use RuntimeException;
+use Tests\Support\FakeRouter;
 use Tests\TestCase;
 
 class OntReplacementTest extends TestCase
@@ -33,17 +31,13 @@ class OntReplacementTest extends TestCase
 
     private const NEW_MAC = 'AA:BB:CC:00:00:02';
 
-    /** @var list<array<string, string>> */
-    private array $arpEntries = [];
+    private const NEW_WAN_MAC = 'AA:BB:CC:00:00:09';
+
+    private const IP = '172.16.0.10';
 
     private const QUEUE = 'LITE-010-PELANGGAN UJI';
 
-    private string $liveQueueName = self::QUEUE;
-
-    /** @var list<string> */
-    private array $writtenMacs = [];
-
-    private int $routerCalls = 0;
+    private FakeRouter $router;
 
     protected function setUp(): void
     {
@@ -53,39 +47,12 @@ class OntReplacementTest extends TestCase
         Storage::fake('local');
         Bus::fake();
         Config::set('services.google_sheets.enabled', true);
-        $this->fakeRouter();
-    }
+        Router::where('is_pppoe_server', false)->update(['lan_interface' => 'lan']);
 
-    private function fakeRouter(): void
-    {
-        $this->arpEntries = [['.id' => '*1', 'address' => '172.16.0.10', 'mac-address' => self::OLD_MAC, 'dynamic' => 'false']];
-
-        $provisioner = Mockery::mock(MikrotikProvisionerService::class)->makePartial();
-        $provisioner->shouldReceive('createClient')->andReturn(Mockery::mock(ClientInterface::class));
-        $provisioner->shouldReceive('queryAndRead')->andReturnUsing(function (ClientInterface $client, QueryInterface $query): array {
-            $this->routerCalls++;
-
-            if ($query->getEndpoint() === '/queue/simple/print') {
-                return [['name' => $this->liveQueueName, 'target' => '172.16.0.10/32']];
-            }
-
-            if ($query->getEndpoint() === '/ip/arp/print') {
-                return $this->arpEntries;
-            }
-
-            $this->assertSame('/ip/arp/set', $query->getEndpoint());
-            $this->assertContains('=.id=*1', $query->getAttributes());
-            foreach ($query->getAttributes() as $attribute) {
-                if (str_starts_with($attribute, '=mac-address=')) {
-                    $this->writtenMacs[] = substr($attribute, 13);
-                    $this->arpEntries[0]['mac-address'] = substr($attribute, 13);
-                }
-            }
-
-            return [];
-        });
-
-        $this->app->instance(MikrotikProvisionerService::class, $provisioner);
+        $this->router = new FakeRouter;
+        $this->router->queues[self::IP] = self::QUEUE;
+        $this->router->addArp(self::IP, self::OLD_MAC, dynamic: false);
+        $this->app->instance(MikrotikProvisionerService::class, $this->router->provisioner());
     }
 
     /**
@@ -120,6 +87,8 @@ class OntReplacementTest extends TestCase
             'queue_name' => $type === 'pppoe' ? null : self::QUEUE,
             'provisioned_router_id' => Router::where('is_pppoe_server', $type === 'pppoe')->firstOrFail()->id,
             'status_sync' => 'success',
+            'arp_status' => $type === 'pppoe' ? null : PsbOrder::ARP_STATUS_LOCKED,
+            'wan_mac' => $type === 'pppoe' ? null : self::OLD_MAC,
             'billing_status' => PsbOrder::BILLING_STATUS_SUCCESS,
             'billing_customer_id' => '261229000001',
             'gsheet_status' => PsbOrder::GSHEET_STATUS_SUCCESS,
@@ -151,7 +120,7 @@ class OntReplacementTest extends TestCase
         Bus::assertNotDispatched(SyncPsbOrderToGoogleSheetJob::class);
     }
 
-    public function test_static_order_updates_arp_order_history_and_sheet(): void
+    public function test_static_order_releases_arp_and_updates_order_history_and_sheet(): void
     {
         $order = $this->createOrder();
         $admin = User::factory()->adminPsb()->create();
@@ -164,7 +133,7 @@ class OntReplacementTest extends TestCase
                 && str_contains($message, '172.16.0.10')
                 && str_contains($message, '261229000001'));
 
-        $this->assertSame([self::NEW_MAC], $this->writtenMacs);
+        $this->assertSame([], $this->router->staticMacs(self::IP));
         $this->assertSame($ordersBefore, PsbOrder::count());
 
         $order->refresh();
@@ -172,6 +141,7 @@ class OntReplacementTest extends TestCase
         $this->assertSame('Huawei HG8245', $order->brand_router);
         $this->assertSame('-20.1', $order->signal_ont);
         $this->assertSame('172.16.0.10', $order->hasil_poe_ip);
+        $this->assertSame([PsbOrder::ARP_STATUS_WAITING, null, self::OLD_MAC], [$order->arp_status, $order->wan_mac, $order->arp_ignored_mac]);
         $this->assertSame(PsbOrder::BILLING_STATUS_SUCCESS, $order->billing_status);
         $this->assertSame(PsbOrder::GSHEET_STATUS_PENDING, $order->gsheet_status);
         Storage::disk('local')->assertExists([$order->foto_mac_ont, 'psb-photos/lama.jpg']);
@@ -186,6 +156,7 @@ class OntReplacementTest extends TestCase
             ->assertOk()
             ->assertSee('Ganti ONT')
             ->assertSee('ONT diganti')
+            ->assertSee('Menunggu ONT online')
             ->assertSee(self::OLD_MAC);
     }
 
@@ -200,7 +171,7 @@ class OntReplacementTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'OLT'));
 
-        $this->assertSame(0, $this->routerCalls);
+        $this->assertSame(0, $this->router->calls);
         $this->assertSame('ZTEGC0000002', $order->refresh()->mac_address);
     }
 
@@ -215,7 +186,7 @@ class OntReplacementTest extends TestCase
             ->post(route('admin.orders.replace-ont', $order), $this->payload(self::NEW_MAC))
             ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'Retry'));
 
-        $this->assertSame(0, $this->routerCalls);
+        $this->assertSame(0, $this->router->calls);
         $this->assertSame(self::NEW_MAC, $order->refresh()->mac_address);
         Bus::assertNotDispatched(SyncPsbOrderToGoogleSheetJob::class);
     }
@@ -223,59 +194,58 @@ class OntReplacementTest extends TestCase
     public function test_ip_held_by_another_customer_is_never_overwritten(): void
     {
         $order = $this->createOrder();
-        $this->liveQueueName = 'LITE-010-ORANG LAIN';
+        $this->router->queues[self::IP] = 'LITE-010-ORANG LAIN';
 
         $this->actingAs(User::factory()->adminPsb()->create())
             ->post(route('admin.orders.replace-ont', $order), $this->payload(self::NEW_MAC))
             ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'pelanggan lain'));
 
-        $this->assertSame([], $this->writtenMacs);
+        $this->assertSame([self::OLD_MAC], $this->router->staticMacs(self::IP));
         $this->assertUnchanged($order);
     }
 
-    public function test_mac_edited_in_winbox_is_replaced_and_recorded(): void
+    public function test_new_wan_mac_is_locked_only_after_the_new_ont_is_online(): void
     {
         $order = $this->createOrder();
-        $this->arpEntries[0]['mac-address'] = 'AA:BB:CC:00:00:03';
-
         $this->actingAs(User::factory()->adminPsb()->create())
             ->post(route('admin.orders.replace-ont', $order), $this->payload(self::NEW_MAC))
-            ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'AA:BB:CC:00:00:03'));
+            ->assertSessionHas('success');
 
-        $this->assertSame([self::NEW_MAC], $this->writtenMacs);
-        $this->assertSame('AA:BB:CC:00:00:03', OntReplacement::sole()->old_router_mac);
+        // The old ONT is still plugged in, so its MAC comes back as a dynamic entry.
+        $this->router->addArp(self::IP, self::OLD_MAC, dynamic: true);
+        $this->artisan('mikrotik:lock-arp')->assertSuccessful();
+        $this->assertSame([], $this->router->staticMacs(self::IP));
+        $this->assertSame(PsbOrder::ARP_STATUS_WAITING, $order->refresh()->arp_status);
+
+        // The new ONT answers with a WAN MAC that differs from its sticker.
+        $this->router->arp = [];
+        $this->router->addArp(self::IP, self::NEW_WAN_MAC, dynamic: true);
+        $this->artisan('mikrotik:lock-arp')->assertSuccessful();
+
+        $this->assertSame([self::NEW_WAN_MAC], $this->router->staticMacs(self::IP));
+        $order->refresh();
+        $this->assertSame(
+            [PsbOrder::ARP_STATUS_LOCKED, self::NEW_WAN_MAC, self::NEW_MAC, null],
+            [$order->arp_status, $order->wan_mac, $order->mac_address, $order->arp_ignored_mac]
+        );
     }
 
-    public function test_missing_static_arp_changes_nothing(): void
+    public function test_order_without_static_arp_can_still_be_updated(): void
     {
-        $order = $this->createOrder();
-        $this->arpEntries[0]['dynamic'] = 'true';
-
-        $this->actingAs(User::factory()->adminPsb()->create())
-            ->post(route('admin.orders.replace-ont', $order), $this->payload(self::NEW_MAC))
-            ->assertSessionHas('error');
-
-        $this->assertSame([], $this->writtenMacs);
-        $this->assertUnchanged($order);
-    }
-
-    public function test_mac_already_changed_in_winbox_only_updates_the_data(): void
-    {
-        $order = $this->createOrder();
-        $this->arpEntries[0]['mac-address'] = self::NEW_MAC;
+        $order = $this->createOrder('static_ip', ['arp_status' => PsbOrder::ARP_STATUS_WAITING, 'wan_mac' => null]);
+        $this->router->arp = [];
 
         $this->actingAs(User::factory()->adminPsb()->create())
             ->post(route('admin.orders.replace-ont', $order), $this->payload(self::NEW_MAC))
             ->assertSessionHas('success');
 
-        $this->assertSame([], $this->writtenMacs);
         $this->assertSame(self::NEW_MAC, $order->refresh()->mac_address);
+        $this->assertNull(OntReplacement::sole()->old_router_mac);
     }
 
-    public function test_router_is_restored_to_its_own_previous_mac_when_saving_fails(): void
+    public function test_arp_lock_is_restored_when_saving_fails(): void
     {
         $order = $this->createOrder();
-        $this->arpEntries[0]['mac-address'] = 'AA:BB:CC:00:00:03';
         OntReplacement::creating(fn () => throw new RuntimeException('database mati'));
 
         try {
@@ -286,7 +256,8 @@ class OntReplacementTest extends TestCase
             OntReplacement::flushEventListeners();
         }
 
-        $this->assertSame([self::NEW_MAC, 'AA:BB:CC:00:00:03'], $this->writtenMacs);
+        $this->assertSame([self::OLD_MAC], $this->router->staticMacs(self::IP));
+        $this->assertSame(PsbOrder::ARP_STATUS_LOCKED, $order->refresh()->arp_status);
         $this->assertUnchanged($order);
     }
 
@@ -302,7 +273,7 @@ class OntReplacementTest extends TestCase
         $this->post(route('admin.orders.replace-ont', $order), $this->payload(self::NEW_MAC))
             ->assertSessionHas('error');
 
-        $this->assertSame(0, $this->routerCalls);
+        $this->assertSame(0, $this->router->calls);
         $this->assertUnchanged($order);
     }
 
@@ -313,7 +284,7 @@ class OntReplacementTest extends TestCase
         $this->actingAs(User::where('username', 'andri')->firstOrFail())
             ->post(route('admin.orders.replace-ont', $order), $this->payload(self::NEW_MAC));
 
-        $this->assertSame(0, $this->routerCalls);
+        $this->assertSame(0, $this->router->calls);
         $this->assertUnchanged($order);
     }
 }

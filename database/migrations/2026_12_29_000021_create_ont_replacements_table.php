@@ -19,7 +19,7 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('old_identifier', 64);
             $table->string('new_identifier', 64);
-            // Can differ from old_identifier when NOC edited the ARP entry in Winbox.
+            // WAN MAC that was locked on the router. It can differ from the sticker MAC in old_identifier.
             $table->string('old_router_mac', 17)->nullable();
             $table->string('old_brand', 100)->nullable();
             $table->string('new_brand', 100);
